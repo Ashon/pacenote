@@ -1,9 +1,33 @@
 import { DropdownMenu as MenuPrimitive } from 'radix-ui'
 import type * as React from 'react'
+import { MoreHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from './button'
 
 const DropdownMenu = MenuPrimitive.Root
 const DropdownMenuTrigger = MenuPrimitive.Trigger
+
+/** A menu's ⋯ button, named for what its menu is about */
+function DropdownMenuMore({
+  label,
+  disabled,
+}: {
+  label: string
+  disabled?: boolean
+}) {
+  return (
+    <DropdownMenuTrigger asChild>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={label}
+        disabled={disabled}
+      >
+        <MoreHorizontal />
+      </Button>
+    </DropdownMenuTrigger>
+  )
+}
 
 function DropdownMenuContent({
   className,
@@ -57,6 +81,7 @@ export {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuMore,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 }

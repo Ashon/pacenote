@@ -53,7 +53,6 @@ const en = {
   openTodo: 'Open Todo',
   looksRight: 'Looks right, open Todo',
   pace: 'Pace in Slack',
-  paceHow: 'Optional: Pace answers when you mention it in Slack.',
   setUpPace: 'Set up Pace instead',
 }
 
@@ -104,7 +103,6 @@ const ko: typeof en = {
   openTodo: '할 일 열기',
   looksRight: '좋아요, 할 일 열기',
   pace: 'Slack의 Pace',
-  paceHow: '선택이에요. Slack에서 Pace를 멘션하면 답해요.',
   setUpPace: '대신 Pace 설정',
 }
 

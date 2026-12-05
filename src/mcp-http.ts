@@ -8,7 +8,7 @@ import { BodyTooLargeError, readJsonBody, sendJson } from './http.js'
  * broker writes among them. The reasoner's VM is not trusted, so a body is
  * never read without an end.
  */
-export const MCP_BODY_LIMIT = 16 * 1024 * 1024
+const MCP_BODY_LIMIT = 16 * 1024 * 1024
 
 /** An MCP server, as both the SDK's Server and McpServer are */
 export interface McpConnectable {

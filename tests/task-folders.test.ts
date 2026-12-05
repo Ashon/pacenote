@@ -9,8 +9,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
@@ -23,6 +21,7 @@ import {
 import { registerTaskTools } from '../src/tasks/mcp.js'
 import { collectPrompt, taskRules } from '../src/tasks/prompts.js'
 import type { TaskView } from '../src/tasks/types.js'
+import { connectClient } from './helpers/mcp.js'
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'pacenote-folders-')))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -278,10 +277,7 @@ describe('a task’s folder', () => {
       settings: () => ({ on: true, dms: false, exclude: [] }),
       home,
     })
-    const client = new Client({ name: 'claude-code', version: '1' })
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    await server.connect(serverSide)
-    await client.connect(clientSide)
+    const client = await connectClient(server)
     const result = await client.callTool({ name: 'collect_context' })
     const [content] = result.content as { text: string }[]
     const context = JSON.parse(content!.text)

@@ -45,7 +45,9 @@ import { World } from './support/world.js'
  * The desktop app as a member uses it, driven through its window: first run,
  * Slack tokens in Settings, starting the bot, a mention answered, and the run
  * in the history. Needs a build (pnpm desktop:build), so it runs only with
- * E2E_APP=1 (pnpm test:e2e:app). The window opens on screen while it runs.
+ * E2E_APP=1 (pnpm test:e2e:app). The window is never shown, and its screen
+ * draws as if it were; E2E_SHOW=1 opens it in front, to watch, and
+ * E2E_SHOW=quiet behind what you work in.
  */
 
 const ELECTRON = createRequire(path.join(REPO, 'apps/desktop/package.json'))(
@@ -145,6 +147,11 @@ function appEnv(
     PACENOTE_DATA_DIR: world.home,
     PACENOTE_DESKTOP_USER_DATA: path.join(world.root, 'user-data'),
     PACENOTE_DESKTOP_THEME: 'light',
+    // Never on screen, unless you ask to watch it (E2E_SHOW=1; quiet opens it
+    // behind what you work in)
+    ...(process.env.E2E_SHOW === '1'
+      ? {}
+      : { PACENOTE_DESKTOP_WINDOW: process.env.E2E_SHOW || 'hidden' }),
     // In English whatever this Mac's language (docs/i18n.md)
     PACENOTE_DESKTOP_LANGUAGE: 'en',
     // Settings > Devices looks on the network only in its own test
@@ -210,7 +217,11 @@ async function launch(
     )
   app = await _electron.launch({
     executablePath: ELECTRON,
-    args: [path.join(REPO, 'apps/desktop')],
+    args: [
+      path.join(REPO, 'apps/desktop'),
+      // Site screens at 2x whichever display the window is on, or none
+      ...(process.env.E2E_SITE_SHOTS ? ['--force-device-scale-factor=2'] : []),
+    ],
     env: appEnv(world, options.env),
   })
   const page = await app.firstWindow()
@@ -2131,7 +2142,8 @@ else fail('unexpected: ' + args.join(' '))
 
   it('closes from full screen by leaving it first, so no black screen stays, and shows again in its own size', async () => {
     world = await World.create([])
-    await launch(world)
+    // Full screen is the window's own on screen: shown, behind your work
+    await launch(world, { env: { PACENOTE_DESKTOP_WINDOW: 'quiet' } })
     const state = () =>
       app!.evaluate(({ BrowserWindow }) => {
         const window = BrowserWindow.getAllWindows()[0]!

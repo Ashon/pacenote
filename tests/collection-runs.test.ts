@@ -1,9 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   CollectionEvents,
   recordCollection,
@@ -21,6 +19,8 @@ import {
   type RunEvent,
 } from '../src/history/types.js'
 import { handleLocalApi } from '../src/local-api.js'
+import { tempDir } from './helpers/temp.js'
+import { connectClient } from './helpers/mcp.js'
 
 const backend = { reasoner: 'claude', sandbox: 'host' }
 const origin = {
@@ -50,8 +50,7 @@ const toolResult = (id: string, text: string) =>
   })
 
 describe('task collections as runs', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'pacenote-collection-runs-'))
-  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir('pacenote-collection-runs-')
   // Each test's own history
   let store: HistoryStore
   let reader: HistoryReader
@@ -173,10 +172,7 @@ describe('task collections as runs', () => {
       enabled: () => true,
       version: 'test',
     })
-    const client = new Client({ name: 'test', version: '1' })
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    await server.connect(serverSide)
-    await client.connect(clientSide)
+    const client = await connectClient(server, 'test')
     try {
       const recent = await client.callTool({
         name: 'recent_runs',

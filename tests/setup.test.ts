@@ -1,7 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { SetupStore } from '../apps/desktop/src/setup.js'
 import { loadConfig } from '../src/config.js'
 import { checkCli } from '../src/reasoners/host-check.js'
@@ -19,9 +18,9 @@ import {
   stepToFix,
   todoFirstRun,
 } from '../src/settings/setup.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-setup-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-setup-')
 
 describe('first-run setup', () => {
   it('opens on a first run, and not for a Pacenote set up before it', () => {

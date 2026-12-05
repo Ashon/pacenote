@@ -1,7 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ADDED_BY_YOU } from '../src/tasks/sources.js'
 import {
   cleanStages,
@@ -26,9 +25,9 @@ import {
 import type { Task, TaskView } from '../src/tasks/types.js'
 import { addFollowUp } from '../src/tasks/write.js'
 import { taskArea } from '../src/you/areas.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-stage-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-stage-')
 const dir = (name: string) => path.join(root, name)
 
 const NOW = Date.parse('2026-10-28T09:00:00Z')

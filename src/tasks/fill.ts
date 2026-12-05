@@ -324,7 +324,7 @@ const git = (folder: string, args: string[]) => gitIn(folder, args)
  * The repository's checkout on this Mac: the folder remembered for it, or a
  * folder you worked in lately whose origin it is
  */
-export async function repoCheckout(
+async function repoCheckout(
   dataDir: string,
   home: string,
   repo: string

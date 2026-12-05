@@ -1,14 +1,6 @@
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   loginDir,
   parseLoginPrompt,
@@ -17,9 +9,9 @@ import {
   VmLogin,
   type LoginPrompt,
 } from '../src/sandbox/vm-login.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-vm-login-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-vm-login-')
 
 /** What claude auth login printed in the VM (Claude Code 2.1.302) */
 const CLAUDE_OUTPUT = `Opening browser to sign in…

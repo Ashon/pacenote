@@ -6,9 +6,8 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { BRANCH_PREFIX, isAgentBranch } from '../src/broker/git.js'
 import { HistoryReader } from '../src/history/reader.js'
 import { handleLocalApi } from '../src/local-api.js'
@@ -33,9 +32,9 @@ import {
 } from '../src/settings/home.js'
 import { pacenoteHome } from '../src/settings/paths.js'
 import { jobEnv } from '../src/tools/sandbox-job.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-home-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-home-')
 
 describe('where Pacenote keeps settings and data', () => {
   it('uses ~/.pacenote, or PACENOTE_HOME', () => {

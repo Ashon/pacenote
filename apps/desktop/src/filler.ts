@@ -47,8 +47,6 @@ export class Filler {
       onChange: () => void
       /** Called after a run filled tasks in */
       onFilled?: () => void
-      home?: string
-      gatherMs?: number
     }
   ) {}
 
@@ -79,10 +77,7 @@ export class Filler {
 
   private later(): void {
     clearTimeout(this.timer)
-    this.timer = setTimeout(
-      () => void this.next(),
-      this.options.gatherMs ?? GATHER_MS
-    )
+    this.timer = setTimeout(() => void this.next(), GATHER_MS)
     this.timer.unref?.()
   }
 
@@ -108,7 +103,7 @@ export class Filler {
   private async fill(asks: FillAsk[]): Promise<number> {
     const { dataDir, ownAi, log } = this.options
     if (!this.options.on()) return 0
-    const home = this.options.home ?? homedir()
+    const home = homedir()
     const you = await countYou({ dataDir, home }).catch(() => undefined)
     const areas = you?.areas ?? []
     const tasks = allTaskViews(dataDir)

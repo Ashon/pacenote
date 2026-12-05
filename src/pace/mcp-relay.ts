@@ -60,7 +60,7 @@ export function yourServerRefs(servers: McpServerSetting[]): McpServerRef[] {
 }
 
 /** Whether Pace may use a tool of a server, by its switches */
-export function allowedTool(server: McpServerSetting, tool: Tool): boolean {
+function allowedTool(server: McpServerSetting, tool: Tool): boolean {
   return tool.annotations?.readOnlyHint === true ? server.read : server.write
 }
 
@@ -177,7 +177,7 @@ async function listAll(client: Client): Promise<Tool[]> {
 }
 
 /** Why a server could not be reached, in a line */
-export function serverProblem(error: unknown): string {
+function serverProblem(error: unknown): string {
   const code = (error as { code?: unknown }).code
   if (code === 401 || code === 403)
     return `The server refused Pacenote (${code}): check the headers saved for it, such as Authorization.`

@@ -70,3 +70,27 @@ export function SkeletonWord({
     </span>
   )
 }
+
+/**
+ * A briefing's place while it loads (the Overview's, Todo's Today): as many
+ * label and line pairs as it had last time, in the grid it draws its lines in
+ */
+export function SkeletonLines({
+  lines,
+  className,
+}: {
+  lines: number
+  className: string
+}) {
+  if (lines === 0) return null
+  return (
+    <div className={className}>
+      {Array.from({ length: lines }, (_, i) => (
+        <div key={i} className="contents">
+          <SkeletonText className="text-copy" width="70%" />
+          <SkeletonText className="text-copy" width={i % 2 ? '48%' : '64%'} />
+        </div>
+      ))}
+    </div>
+  )
+}

@@ -2,18 +2,15 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { VmBroker } from '../src/sandbox/vm-broker.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-vm-broker-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-vm-broker-')
 
 describe("the ops broker's VM", () => {
   it('starts no VM once stopped while it gets ready', async () => {

@@ -139,7 +139,7 @@ export function viewMcpServers(servers: McpServerSetting[]): McpServerView[] {
 }
 
 /** What is wrong with a server about to be saved among the others */
-export function checkMcpServer(
+function checkMcpServer(
   server: McpServerDraft,
   others: McpServerSetting[]
 ): McpServerIssue[] {
@@ -208,7 +208,7 @@ export function removeMcpServer(file: string, name: string): void {
 }
 
 /** A name the model can use, from one an AI tool's settings gave */
-export function mcpServerName(name: string): string {
+function mcpServerName(name: string): string {
   return (
     name
       .toLowerCase()

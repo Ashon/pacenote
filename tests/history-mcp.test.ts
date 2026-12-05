@@ -12,6 +12,8 @@ import {
   settingsText,
   writeSettingsFile,
 } from '../src/settings/settings-file.js'
+import { tempDir } from './helpers/temp.js'
+import { connectClient } from './helpers/mcp.js'
 
 const AT = '2026-10-08T05:00:00.000Z'
 
@@ -178,8 +180,7 @@ describe('run history MCP server', () => {
 })
 
 describe('the history server an AI tool launches', () => {
-  const home = mkdtempSync(path.join(tmpdir(), 'pacenote-history-local-'))
-  afterAll(() => rmSync(home, { recursive: true, force: true }))
+  const home = tempDir('pacenote-history-local-')
 
   async function connected(env: NodeJS.ProcessEnv) {
     const settingsFile = path.join(home, 'settings.json')
@@ -190,9 +191,7 @@ describe('the history server an AI tool launches', () => {
       home,
       settingsFile,
     })
-    const client = new Client({ name: 'test', version: '1' })
-    const [a, b] = InMemoryTransport.createLinkedPair()
-    await Promise.all([server.connect(a), client.connect(b)])
+    const client = await connectClient(server, 'test')
     const result = await client.callTool({ name: 'recent_runs', arguments: {} })
     await client.close()
     return { settingsFile, result }

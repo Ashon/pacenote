@@ -15,21 +15,21 @@
 // The Mac's own screens, which a phone and an iPad draw as the Mac does, each
 // asking the Mac for what it shows (the app's bridge.ts answers the calls
 // these make to window.pacenoteDesktop, with src/macs/asks.ts on the Mac)
-export { BotPage } from './components/bot-page'
-export { Overview } from './components/overview'
-export { RecapPage, type RecapAlone } from './components/recap-page'
-export { RunDetail } from './components/run-detail'
-export { RunList } from './components/run-list'
-export { SettingsPage } from './components/settings-page'
-export { YouPage } from './components/you-page'
+export { BotPage } from './components/pace/bot-page'
+export { Overview } from './components/pace/overview'
+export { RecapPage, type RecapAlone } from './components/you/recap-page'
+export { RunDetail } from './components/pace/run-detail'
+export { RunList } from './components/pace/run-list'
+export { SettingsPage } from './components/settings/settings-page'
+export { YouPage } from './components/you/you-page'
 // The sessions on the Mac, a session's page to talk to it there, and a new
 // one (from a task's Continue here): the Mac runs them, the device talks
-export { SessionsPage } from './components/sessions-page'
-export { SessionPage } from './components/session-page'
-export { NewSessionPage } from './components/session-new'
+export { SessionsPage } from './components/sessions/sessions-page'
+export { SessionPage } from './components/sessions/session-page'
+export { NewSessionPage } from './components/sessions/session-new'
 // Your sessions beside a session's page and New session, as the Mac lists
 // them: an iPad's too, none on a phone
-export { SessionsSplit } from './components/sessions-nav'
+export { SessionsSplit } from './components/sessions/sessions-nav'
 export { PacenoteMark } from './components/logo'
 // The mark at work, which the app's pull to refresh shows as it waits
 export { PaceSpinner } from './components/pace-spinner'
@@ -42,23 +42,23 @@ export {
   TaskMeta,
   whereOf,
   whoOf,
-} from './components/task-meta'
+} from './components/tasks/task-meta'
 
 // The screens' words, in English and Korean, where the app's own screens say
 // the same things; `localized` and `useText` below take them as they are
 export { text as firstRunText } from './components/setup/first-run.text'
 export { text as partsText } from './components/setup/parts.text'
-export { text as recapPageText } from './components/recap-page.text'
-export { text as runListText } from './components/run-list.text'
-export { text as sessionNewText } from './components/session-new.text'
-export { text as sessionPageText } from './components/session-page.text'
-export { text as sessionsPageText } from './components/sessions-page.text'
-export { text as settingsPageText } from './components/settings-page.text'
+export { text as recapPageText } from './components/you/recap-page.text'
+export { text as runListText } from './components/pace/run-list.text'
+export { text as sessionNewText } from './components/sessions/session-new.text'
+export { text as sessionPageText } from './components/sessions/session-page.text'
+export { text as sessionsPageText } from './components/sessions/sessions-page.text'
+export { text as settingsPageText } from './components/settings/settings-page.text'
 export { text as sidebarText } from './components/sidebar.text'
-export { text as taskGroupText } from './components/task-group.text'
-export { text as taskRowText } from './components/task-row.text'
-export { text as tasksPageText } from './components/tasks-page.text'
-export { text as todayText } from './components/today.text'
+export { text as taskGroupText } from './components/tasks/task-group.text'
+export { text as taskRowText } from './components/tasks/task-row.text'
+export { text as tasksPageText } from './components/tasks/tasks-page.text'
+export { text as todayText } from './components/tasks/today.text'
 
 // The primitives the Mac's screens are built with, so a control on the device
 // is the control on the Mac; the motion ones are its one language for a

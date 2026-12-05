@@ -1,8 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
@@ -32,9 +30,9 @@ import {
 } from '../src/hub/server.js'
 import { DesktopStore } from '../src/hub/store.js'
 import { HubReceiver } from '../src/messengers/slack/hub-receiver.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-hub-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-hub-')
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const alice = { id: 'U0ALICE', name: 'alice' }

@@ -7,14 +7,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '../src/config.js'
 import { EgressProxy, isLocalAddress } from '../src/sandbox/egress.js'
 import {
@@ -40,10 +39,10 @@ import {
   VERSIONS,
 } from '../src/sandbox/vm-images.js'
 import { brokerDestinations, openBrokerDoor } from '../src/sandbox/vm-broker.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-vm-'))
+const root = tempDir('pacenote-vm-')
 const REPO = path.resolve(import.meta.dirname, '..')
-afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 /** This computer's address on its network, if it has one */
 function lanAddress(): string | undefined {

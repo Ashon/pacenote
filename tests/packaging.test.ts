@@ -1,15 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { resolveAppPaths } from '../apps/desktop/src/app-paths.js'
 import { ensureAllowlistFile } from '../src/sandbox/allowlist.js'
 import { allowlistPath } from '../src/settings/paths.js'
 import { jobEnv, planJob } from '../src/tools/sandbox-job.js'
 import { settingsText } from '../src/settings/settings-file.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-packaging-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-packaging-')
 
 describe('app paths', () => {
   it('a dev run uses the repository build outputs, the packaged app its bundled copies', () => {

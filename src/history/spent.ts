@@ -12,7 +12,7 @@ import { addUsage, NO_USAGE, type TokenUsage } from './usage.js'
  * day and kind, not an entry per turn, for 90 days; the Overview reads the
  * last 14.
  */
-export const SPENT_FILE = 'spent.json'
+const SPENT_FILE = 'spent.json'
 const KEEP_MS = 90 * DAY
 
 /**
@@ -20,7 +20,7 @@ const KEEP_MS = 90 * DAY
  * phone). fill, done and draft: filling in a new task, judging whether one
  * looks done, drafting a reply.
  */
-export const SPEND_KINDS = ['session', 'fill', 'done', 'draft'] as const
+const SPEND_KINDS = ['session', 'fill', 'done', 'draft'] as const
 export type SpendKind = (typeof SPEND_KINDS)[number]
 
 export interface Spent {

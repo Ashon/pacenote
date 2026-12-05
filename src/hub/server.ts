@@ -806,10 +806,6 @@ async function readJson(
 }
 
 /**
- * Web API arguments as strings, the way the policy reads them (nested values
- * stay JSON strings)
- */
-/**
  * A call's body as the hub passes it on: without the token in it. The
  * desktop's Slack client puts its hub token in some calls (Bolt's auth.test),
  * and Slack takes a token in the body over the bot token in the header, so
@@ -834,6 +830,10 @@ export function withoutToken(raw: string, contentType: string): string {
   return params.toString()
 }
 
+/**
+ * Web API arguments as strings, the way the policy reads them (nested values
+ * stay JSON strings)
+ */
 function parseArgs(raw: string, contentType: string): Record<string, string> {
   if (contentType.includes('application/json')) {
     try {

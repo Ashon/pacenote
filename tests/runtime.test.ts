@@ -1,14 +1,6 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { HistoryReader } from '../src/history/reader.js'
 import { handleLocalApi } from '../src/local-api.js'
 import { createLogger, fileSink, redactLogLine } from '../src/logger.js'
@@ -22,9 +14,9 @@ import {
   STATUS_FILE,
 } from '../src/runtime/status.js'
 import { slackLogger } from '../src/messengers/slack/logger.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-runtime-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-runtime-')
 const dir = (name: string) => {
   const d = path.join(root, name)
   mkdirSync(d, { recursive: true })

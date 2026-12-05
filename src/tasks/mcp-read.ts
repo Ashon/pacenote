@@ -3,7 +3,8 @@ import type { Audience } from '../you/areas.js'
 import { countRecap, periodCommits, periodKey } from '../you/recap.js'
 import { countYou } from '../you/store.js'
 import type { AreaRole } from '../you/types.js'
-import { outcomeOf, taskContext, threadOf, TOOL_LABEL } from './context.js'
+import { outcomeOf, taskContext, threadOf } from './context.js'
+import { CLI_NAMES } from './own-ai.js'
 import { groupAround, readBundles } from './bundles.js'
 import { isFillUpdate } from './filled.js'
 import type { TaskToolsOptions } from './mcp.js'
@@ -65,7 +66,7 @@ export function registerReadTools({
             outcome: t.outcome ?? 'open',
             wrapUp: t.wrapUp,
             session: t.session && {
-              tool: TOOL_LABEL[t.session.tool],
+              tool: CLI_NAMES[t.session.tool],
               id: t.session.session,
               folder: t.session.cwd,
             },
@@ -250,7 +251,7 @@ export async function workSummary(
           (role) => `${ROLE_WORDS[role.role]} (${role.evidence})`
         ),
         ...(area.working
-          ? { workingNow: `in ${TOOL_LABEL[area.working.tool]}` }
+          ? { workingNow: `in ${CLI_NAMES[area.working.tool]}` }
           : {}),
         open: area.now,
         lately: area.lately.map(({ title, at, outcome }) => ({

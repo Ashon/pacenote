@@ -1,15 +1,8 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { buildSite, renderMarkdown } from '../scripts/site-pages.mjs'
+import { tempDir } from './helpers/temp.js'
 
 /**
  * pacenote.dev as published: four hand-written pages that share a header, a
@@ -36,8 +29,7 @@ const LANGUAGES = [
 /** Every hand-written listed page, as a site path: '' and 'ko/' for home */
 const ALL = LANGUAGES.flatMap(({ dir }) => PAGES.map((page) => dir + page))
 
-const scratch = mkdtempSync(path.join(tmpdir(), 'pacenote-site-'))
-afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+const scratch = tempDir('pacenote-site-')
 
 /** Built with these releases out, as the Pages workflow reads them */
 const build = (name: string, tags: Record<string, string>) => {

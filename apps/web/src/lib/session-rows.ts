@@ -15,7 +15,7 @@ import type { FolderCheck, TaskView } from '../../../../src/tasks/types.js'
  * A session on another of your Macs, by its page's id here:
  * mac:<that Mac's id>/<the session's id there>
  */
-export const otherId = (mac: string, id: string) => `mac:${mac}/${id}`
+const otherId = (mac: string, id: string) => `mac:${mac}/${id}`
 
 /** The Mac and the session there a page's id names, for one on another Mac */
 export function parseOtherId(

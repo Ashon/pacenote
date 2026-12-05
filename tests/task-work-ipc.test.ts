@@ -1,11 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Desktop } from '../apps/desktop/src/ipc/context.js'
 import type { Ipc, Run } from '../apps/desktop/src/ipc/gate.js'
 import type { TaskView } from '../src/tasks/types.js'
 import { addTasks } from '../src/tasks/write.js'
+import { tempDir } from './helpers/temp.js'
 
 // The window's Electron side is not here: the handlers are called directly.
 vi.mock('electron', () => ({
@@ -43,8 +41,7 @@ vi.mock('../apps/desktop/src/handoff.js', async (original) => ({
 const { registerTaskWorkIpc } =
   await import('../apps/desktop/src/ipc/task-work.js')
 
-const dataDir = mkdtempSync(path.join(tmpdir(), 'pacenote-task-work-ipc-'))
-afterAll(() => rmSync(dataDir, { recursive: true, force: true }))
+const dataDir = tempDir('pacenote-task-work-ipc-')
 
 /** The channels as the window would call them */
 const channels = new Map<string, Run>()

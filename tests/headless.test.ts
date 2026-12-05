@@ -1,7 +1,6 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { judge } from '../apps/desktop/src/done-watch.js'
 import { draftFrom, draftReply } from '../apps/desktop/src/drafter.js'
@@ -16,9 +15,9 @@ import {
 import { writeRecap } from '../apps/desktop/src/recap-writer.js'
 import { checkOpencode } from '../src/reasoners/host-check.js'
 import type { TaskContext, TaskView } from '../src/tasks/types.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-headless-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-headless-')
 
 const lines = (...events: object[]) =>
   events.map((event) => JSON.stringify(event)).join('\n')

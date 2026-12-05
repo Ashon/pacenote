@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { redactSecrets } from '../../../src/broker/redact.js'
 import type { SessionItem } from '../../../src/tasks/types.js'
-import { stepLine, type Session } from './handoff.js'
+import { stepLine, type Session } from './session-log.js'
 
 /**
  * opencode's sessions, for the tasks continued in it: opencode keeps them in

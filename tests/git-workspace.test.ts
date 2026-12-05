@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   applyEdit,
   GitWorkspaces,
   parseGithubRemote,
   reviewChanges,
 } from '../src/broker/git.js'
+import { tempDir } from './helpers/temp.js'
 
 describe('parseGithubRemote', () => {
   it('converts ssh and https remotes to owner/repo', () => {
@@ -65,8 +65,7 @@ describe('reviewChanges', () => {
 })
 
 describe('GitWorkspaces', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'pacenote-git-ws-'))
-  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir('pacenote-git-ws-')
   const git = (cwd: string, ...args: string[]) =>
     execFileSync('git', args, {
       cwd,

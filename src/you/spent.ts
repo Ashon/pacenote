@@ -12,6 +12,12 @@ import { DAY } from '../time.js'
 export const RECAPS_FILE = 'recaps.json'
 const KEEP_MS = 90 * DAY
 
+/** Writes one part of recaps.json (written, spent), the rest as it is */
+export function keepRecaps(dataDir: string, part: object): void {
+  const file = path.join(dataDir, RECAPS_FILE)
+  writeJson(file, { ...readJson<object>(file, {}), version: 1, ...part })
+}
+
 export interface RecapSpend {
   at: string
   usage: TokenUsage
@@ -35,13 +41,8 @@ export function keepRecapSpend(
   spend: RecapSpend,
   now = Date.now()
 ): void {
-  const file = path.join(dataDir, RECAPS_FILE)
   const kept = readRecapSpend(dataDir).filter(
     (entry) => now - Date.parse(entry.at) < KEEP_MS
   )
-  writeJson(file, {
-    ...readJson<object>(file, {}),
-    version: 1,
-    spent: [...kept, spend],
-  })
+  keepRecaps(dataDir, { spent: [...kept, spend] })
 }

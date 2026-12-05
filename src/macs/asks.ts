@@ -279,7 +279,7 @@ export class DeviceAsks {
 }
 
 /** How long an ask of another Mac waits for its answer */
-export const MAC_ASK_MS = 10_000
+const MAC_ASK_MS = 10_000
 
 /**
  * This Mac's side of asking another of yours (MAC_ASKS), as a device asks

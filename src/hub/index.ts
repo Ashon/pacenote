@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { App, SocketModeReceiver } from '@slack/bolt'
-import { consoleSink, createLogger } from '../logger.js'
+import { consoleSink, createLogger, errorText } from '../logger.js'
 import { slackFilesOrigin } from '../messengers/slack/api.js'
 import { slackLogger } from '../messengers/slack/logger.js'
 import { HubAccess } from './access.js'
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
 }
 
 const fail = (err: unknown) => {
-  console.error(err instanceof Error ? err.message : String(err))
+  console.error(errorText(err))
   process.exit(1)
 }
 // A failure inside the Slack client's own startup should end the hub with a

@@ -11,14 +11,13 @@ export const CONNECTIONS = ['files', 'github', 'jira', 'k8s', 'ssh'] as const
 export type ConnectionId = (typeof CONNECTIONS)[number]
 
 /** Each connection's switches, by setting name */
-export const SWITCHES: Record<ConnectionId, { read: string; write?: string }> =
-  {
-    files: { read: 'OPS_FS_READ' },
-    github: { read: 'OPS_GIT_READ', write: 'OPS_GIT_WRITE' },
-    jira: { read: 'OPS_JIRA_READ', write: 'OPS_JIRA_WRITE' },
-    k8s: { read: 'OPS_K8S_READ' },
-    ssh: { read: 'OPS_SSH_READ' },
-  }
+const SWITCHES: Record<ConnectionId, { read: string; write?: string }> = {
+  files: { read: 'OPS_FS_READ' },
+  github: { read: 'OPS_GIT_READ', write: 'OPS_GIT_WRITE' },
+  jira: { read: 'OPS_JIRA_READ', write: 'OPS_JIRA_WRITE' },
+  k8s: { read: 'OPS_K8S_READ' },
+  ssh: { read: 'OPS_SSH_READ' },
+}
 
 /**
  * What a connection's writes need besides it: draft PRs start from the work

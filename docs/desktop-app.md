@@ -119,7 +119,7 @@ Bot management:
   answer is not cut off halfway. The display still sleeps, and closing the lid still sleeps the Mac.
 - Stop and app quit send SIGTERM. The bot gives requests in progress up to 15 seconds, then stops their reasoner runs (the CLI
   and whatever it started, or the container). Those, and the mentions still waiting their turn, resume on the next start.
-- A new install opens on Todo with `TASKS=on` and the start card on top (`apps/web/src/components/start-card.tsx`):
+- A new install opens on Todo with `TASKS=on` and the start card on top (`apps/web/src/components/tasks/start-card.tsx`):
   New task, Set up AI, Connect (your other Mac) and Add a device. Set up AI opens the AI sheet over the window
   (`apps/web/src/components/setup/ai-sheet.tsx`, also `#/start`): your AI, where your work is (this Mac's sessions and
   commits, and Slack through the AI tool's own connector), and a first collection with the projects it finds, which

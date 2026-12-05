@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { configFingerprint } from '../src/config.js'
 import { settingsAuthor } from '../src/sandbox/author.js'
 import {
@@ -17,6 +16,7 @@ import {
   settingsFilePath,
 } from '../src/settings/paths.js'
 import { collectSandboxStatus, computePending } from '../src/sandbox/status.js'
+import { tempDir } from './helpers/temp.js'
 
 const ALLOWLIST = `# Domains the built-in sandbox can reach
 
@@ -204,8 +204,7 @@ describe('status evaluation', () => {
 })
 
 describe('sandbox status', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'pacenote-sandbox-status-'))
-  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir('pacenote-sandbox-status-')
 
   it('checks the sign-in, credentials and logins at once, keeping their order', async () => {
     const home = path.join(root, 'home')

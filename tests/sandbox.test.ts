@@ -1,11 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '../src/config.js'
 import { parseCodexDefaults } from '../src/reasoners/codex.js'
 import { hostEnv } from '../src/sandbox/host.js'
 import { VmSandbox } from '../src/sandbox/vm.js'
+import { tempDir } from './helpers/temp.js'
 
 describe('VmSandbox.pathIn', () => {
   it('maps a host file under a mount to its path in the VM', () => {
@@ -45,8 +46,7 @@ describe('parseCodexDefaults', () => {
 })
 
 describe('loadConfig sandbox', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'pacenote-codex-'))
-  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  const dir = tempDir('pacenote-codex-')
   const env = {
     SLACK_BOT_TOKEN: 'xoxb-1',
     SLACK_APP_TOKEN: 'xapp-1',

@@ -1,9 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdtempSync } from 'node:fs'
 import path from 'node:path'
 import type { AppMentionEvent } from '@slack/types'
 import type { WebClient } from '@slack/web-api'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '../src/config.js'
 import { HistoryReader } from '../src/history/reader.js'
 import { HistoryStore } from '../src/history/recorder.js'
@@ -21,9 +20,9 @@ import {
   type Upload,
 } from '../src/messengers/types.js'
 import type { Reasoner, ReasonRequest } from '../src/reasoners/types.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-responder-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-responder-')
 
 /** A messenger's posts for an answer: it and the AI note, cut as it cuts */
 const answered = (

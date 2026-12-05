@@ -11,13 +11,13 @@ import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Swap } from '@/components/ui/motion'
 import { useText } from '@/lib/i18n'
-import { HubInstall } from '../hub-install'
+import { HubInstall } from '../settings/hub-install'
 import { useHubPairing, type PairState } from '@/lib/hub'
 import { allowedIds, useFromMac } from '@/lib/setup'
 import { cn } from '@/lib/utils'
 import { localized } from '@src/i18n/locale'
 import { PaceSpinner } from '../pace-spinner'
-import { SLACK_APP_URL } from '../slack-app-setup'
+import { SLACK_APP_URL } from '../settings/slack-app-setup'
 import {
   ChoiceCard,
   Chip,

@@ -3,13 +3,11 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { checkConfig, EnvSchema } from '../src/config.js'
 import { BrokerEnvSchema } from '../src/sandbox/env.js'
 import {
@@ -46,9 +44,9 @@ import {
   checkSlackTokens,
   REQUIRED_BOT_SCOPES,
 } from '../src/messengers/slack/check.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-settings-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-settings-')
 
 describe('settings file', () => {
   it('keeps each setting at its place, as true/false, numbers and lists', () => {

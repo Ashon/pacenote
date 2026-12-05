@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LanguageProvider } from '@/lib/i18n'
 import { PaceAvatar } from './pace-avatar'
-import { NowItem, TalkItems } from './session-items'
+import { NowItem, TalkItems } from './sessions/session-items'
 
 afterEach(cleanup)
 

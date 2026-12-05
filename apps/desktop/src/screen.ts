@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import type { HistoryReader } from '../../../src/history/reader.js'
 import { handleLocalApi } from '../../../src/local-api.js'
 import { getLocale, localized } from '../../../src/i18n/locale.js'
-import type { Logger } from '../../../src/logger.js'
+import { errorText, type Logger } from '../../../src/logger.js'
 import { text } from './screen.text.js'
 import { SingleFlight } from '../../../src/single-flight.js'
 
@@ -70,9 +70,7 @@ export function createScreenFiles(options: {
           return await screenFile(url.pathname)
         } catch (error) {
           if (url.pathname === '/')
-            log.warn(
-              `The screen's page could not be read: ${error instanceof Error ? error.message : String(error)}`
-            )
+            log.warn(`The screen's page could not be read: ${errorText(error)}`)
           throw error
         }
       })
@@ -163,7 +161,7 @@ export class ScreenLoader {
         return
       } catch (error) {
         if (gone()) return
-        const reason = error instanceof Error ? error.message : String(error)
+        const reason = errorText(error)
         // The same reason again is not news: a screen that stays away would
         // fill the log.
         if (reason !== told)
@@ -181,9 +179,7 @@ export class ScreenLoader {
               this.unavailable = true
             },
             (err: unknown) =>
-              log.warn(
-                `The window could not say why: ${err instanceof Error ? err.message : String(err)}`
-              )
+              log.warn(`The window could not say why: ${errorText(err)}`)
           )
         }
         await this.wait(delays[Math.min(tries - 1, delays.length - 1)] ?? 0)

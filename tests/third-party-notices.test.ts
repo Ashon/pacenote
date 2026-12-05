@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { tempDir } from './helpers/temp.js'
 
 /**
  * The licenses that travel with the app and the hub's image
@@ -11,8 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest'
  */
 
 const REPO = path.join(import.meta.dirname, '..')
-const dir = mkdtempSync(path.join(tmpdir(), 'pacenote-notices-'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+const dir = tempDir('pacenote-notices-')
 
 describe('third-party notices', () => {
   it('name every production dependency and the bundled assets, with their license texts', () => {

@@ -1,7 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   bundleFillFrom,
   bundleFillPrompt,
@@ -34,9 +33,9 @@ import {
   type BundleRecords,
 } from '../src/tasks/bundles.js'
 import type { TaskView } from '../src/tasks/types.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-bundles-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-bundles-')
 let dirs = 0
 const freshDir = () => path.join(root, `d${dirs++}`)
 

@@ -16,28 +16,28 @@ import { useText } from '@/lib/i18n'
 import { ariaKeys, KEYS, keysLabel, useShortcut } from '@/lib/shortcuts'
 import { useTasksPush } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
-import { BotPage } from './components/bot-page'
+import { BotPage } from './components/pace/bot-page'
 import {
   ResizeHandle,
   useStoredFlag,
   useStoredWidth,
   useWindowWidth,
 } from './components/resize-handle'
-import { Overview } from './components/overview'
-import { RunDetail } from './components/run-detail'
-import { RunList } from './components/run-list'
+import { Overview } from './components/pace/overview'
+import { RunDetail } from './components/pace/run-detail'
+import { RunList } from './components/pace/run-list'
 import { SearchField } from './components/search-field'
-import { SettingsPage } from './components/settings-page'
+import { SettingsPage } from './components/settings/settings-page'
 import { Sidebar, type Section } from './components/sidebar'
 import { StatusBar } from './components/status-bar'
-import { TasksPage } from './components/tasks-page'
+import { TasksPage } from './components/tasks/tasks-page'
 import { WindowKeys } from './components/window-keys'
-import { YouPage } from './components/you-page'
-import { SessionPage } from './components/session-page'
-import { SessionsPage } from './components/sessions-page'
-import { NewSessionPage } from './components/session-new'
-import { SessionsSplit } from './components/sessions-nav'
-import { lastPeriod, RecapPage } from './components/recap-page'
+import { YouPage } from './components/you/you-page'
+import { SessionPage } from './components/sessions/session-page'
+import { SessionsPage } from './components/sessions/sessions-page'
+import { NewSessionPage } from './components/sessions/session-new'
+import { SessionsSplit } from './components/sessions/sessions-nav'
+import { lastPeriod, RecapPage } from './components/you/recap-page'
 import type { RecapPeriod } from '@src/you/types'
 import { AiSheet } from './components/setup/ai-sheet'
 import { SetupWizard } from './components/setup/wizard'
@@ -52,7 +52,7 @@ import { text } from './App.text'
 const DebugPage =
   import.meta.env.DEV || import.meta.env.VITE_PACENOTE_DEBUG === '1'
     ? lazy(() =>
-        import('./components/debug-page').then((module) => ({
+        import('./components/pace/debug-page').then((module) => ({
           default: module.DebugPage,
         }))
       )

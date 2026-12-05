@@ -46,7 +46,7 @@ const HANDSHAKE_MS = 5_000
  * Macs': deviceKey of theirs and its id, which any of your Macs works out
  * again as it says hello, and none does once you remove it.
  */
-export const isDeviceKind = (value: unknown): value is DeviceKind =>
+const isDeviceKind = (value: unknown): value is DeviceKind =>
   value === 'phone' || value === 'tablet'
 
 /** The key a device of yours holds, from your Macs' key and its id */

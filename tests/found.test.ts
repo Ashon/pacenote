@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { FoundHere, repositories } from '../apps/desktop/src/found.js'
 import {
   githubOwner,
@@ -11,9 +10,9 @@ import {
   privateRange,
   remoteUrls,
 } from '../src/settings/found.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-found-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-found-')
 
 /** Writes files under a folder of its own: { 'a/b': 'text' } */
 function tree(name: string, files: Record<string, string>): string {

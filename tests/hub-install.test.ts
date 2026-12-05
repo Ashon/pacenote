@@ -4,16 +4,13 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { runInNewContext } from 'node:vm'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { HubInstall } from '../apps/desktop/src/hub-install.js'
 import type { SettingsStore } from '../apps/desktop/src/settings.js'
 import { HubAccess } from '../src/hub/access.js'
@@ -30,9 +27,9 @@ import { hubShareLink } from '../src/hub/share.js'
 import { HubServer, type SlackGateway } from '../src/hub/server.js'
 import { DesktopStore } from '../src/hub/store.js'
 import { createLogger } from '../src/logger.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-hub-install-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-hub-install-')
 const REPO = path.join(import.meta.dirname, '..')
 const SCRIPT = path.join(REPO, 'deploy/hub/install.sh')
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')

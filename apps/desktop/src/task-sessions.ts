@@ -23,7 +23,7 @@ import {
   readSessionLog,
   sessionFile,
   type Session,
-} from './handoff.js'
+} from './session-log.js'
 import type { Desktop } from './ipc/context.js'
 import type { OpencodeSessions } from './opencode-sessions.js'
 import { refusalOf } from './own-ai.js'

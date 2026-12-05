@@ -2,9 +2,7 @@ import { execFileSync } from 'node:child_process'
 import {
   appendFileSync,
   mkdirSync,
-  mkdtempSync,
   realpathSync,
-  rmSync,
   statSync,
   truncateSync,
   utimesSync,
@@ -12,7 +10,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   SessionIndex,
   type SessionSummary,
@@ -30,6 +28,7 @@ import {
   readWork,
   WORK_FILE,
 } from '../src/tasks/work.js'
+import { tempDir } from './helpers/temp.js'
 
 /**
  * The sessions you start yourself, linked to the task they worked on from
@@ -38,8 +37,7 @@ import {
  * task's branch; suggested when they only share words with it.
  */
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-links-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-links-')
 const dir = (...parts: string[]) => {
   const at = path.join(root, ...parts)
   mkdirSync(at, { recursive: true })

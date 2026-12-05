@@ -1,6 +1,6 @@
 import { BrowserWindow, nativeTheme, shell, type WebContents } from 'electron'
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { Logger } from '../../../src/logger.js'
+import { errorText, type Logger } from '../../../src/logger.js'
 import { ScreenLoader, unavailablePage } from './screen.js'
 import {
   closeAction,
@@ -8,9 +8,6 @@ import {
   isScreenUrl,
   opensInBrowser,
 } from './window-rules.js'
-
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
 
 /**
  * The app's window and the screen it loads (ScreenLoader), held here so the
@@ -62,6 +59,12 @@ export class MainWindow {
         height?: number
         save: (window: BrowserWindow) => Promise<void>
       }
+      /**
+       * The window never takes the front (flags.window): hidden, it is never
+       * shown and its screen draws as if it were; quiet, it opens behind what
+       * you work in. It counts as looked at all the while
+       */
+      away?: 'hidden' | 'quiet'
       log: Pick<Logger, 'info' | 'warn' | 'error'>
     }
   ) {}
@@ -81,7 +84,15 @@ export class MainWindow {
     return sender === this.window?.webContents
   }
 
+  /** Shows the window as it opens: in front, behind, or not at all (away) */
+  private reveal(window: BrowserWindow): void {
+    if (this.options.away === 'hidden') return
+    if (this.options.away === 'quiet') window.showInactive()
+    else window.show()
+  }
+
   isFocused(): boolean {
+    if (this.options.away) return Boolean(this.window)
     return this.window?.isFocused() ?? false
   }
 
@@ -114,6 +125,7 @@ export class MainWindow {
         `location.hash = ${JSON.stringify(route)}`
       )
     if (window.isMinimized()) window.restore()
+    if (this.options.away) return this.reveal(window)
     window.show()
     window.focus()
   }
@@ -150,11 +162,15 @@ export class MainWindow {
         // Tells the UI it runs from the repository (preload reads it from
         // argv).
         additionalArguments: this.options.dev ? ['--pacenote-dev'] : [],
+        // A window never shown draws and runs its timers as one that is
+        ...(this.options.away === 'hidden'
+          ? { backgroundThrottling: false }
+          : {}),
       },
     })
     this.window = window
     this.hideOnLeave = false
-    if (!capture) window.once('ready-to-show', () => window.show())
+    if (!capture) window.once('ready-to-show', () => this.reveal(window))
     // Full screen hides the traffic lights, so the title bar stops keeping
     // room for them.
     const fullScreen = (on: boolean) =>

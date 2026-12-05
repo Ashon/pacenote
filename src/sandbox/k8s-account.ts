@@ -31,7 +31,7 @@ export const tokenSecret = (account: K8sAccount): string =>
   `${account.serviceAccount}-token`
 
 /** The label every object of the account has, to find or remove them */
-export const ACCOUNT_LABEL = 'app=pacenote'
+const ACCOUNT_LABEL = 'app=pacenote'
 
 /**
  * The account's manifest, for kubectl apply: the namespace, the

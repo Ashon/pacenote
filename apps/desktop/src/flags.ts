@@ -32,6 +32,13 @@ export interface DesktopFlags {
   userData?: string
   /** system unless light or dark */
   theme?: 'light' | 'dark'
+  /**
+   * How the window keeps out of your way while end-to-end tests run beside
+   * your work (PACENOTE_DESKTOP_WINDOW, in a run from the repository): hidden
+   * never shows it, and its screen draws as if it showed; quiet opens it
+   * behind what you work in. Either way the app keeps out of the Dock
+   */
+  window?: 'hidden' | 'quiet'
   /** Your other Macs, as end-to-end tests set them up */
   macs: {
     name?: string
@@ -53,6 +60,7 @@ export function desktopFlags(
   const captureFile = set(env.PACENOTE_DESKTOP_CAPTURE)
   const bot = env.PACENOTE_DESKTOP_BOT
   const theme = env.PACENOTE_DESKTOP_THEME
+  const shown = env.PACENOTE_DESKTOP_WINDOW
   const port = Number(env.PACENOTE_MACS_PORT)
   return {
     webDist: set(env.PACENOTE_DESKTOP_WEB_DIST),
@@ -71,6 +79,10 @@ export function desktopFlags(
     bot: bot === 'on' || bot === 'off' ? bot : undefined,
     userData: set(env.PACENOTE_DESKTOP_USER_DATA),
     theme: theme === 'light' || theme === 'dark' ? theme : undefined,
+    window:
+      !packaged && (shown === 'hidden' || shown === 'quiet')
+        ? shown
+        : undefined,
     macs: {
       name: set(env.PACENOTE_MACS_NAME),
       bonjour: env.PACENOTE_MACS_BONJOUR !== 'off',

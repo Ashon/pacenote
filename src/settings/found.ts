@@ -51,9 +51,6 @@ const LISTS: ReadonlySet<FoundKey> = new Set([
 /** GitHub owners are the same in any case (src/broker/github.ts) */
 const CASELESS: ReadonlySet<FoundKey> = new Set(['OPS_GIT_ALLOWED_OWNERS'])
 
-export const isFoundKey = (key: string): key is FoundKey =>
-  (FOUND_KEYS as readonly string[]).includes(key)
-
 const same = (key: FoundKey, a: string, b: string) =>
   CASELESS.has(key) ? a.toLowerCase() === b.toLowerCase() : a === b
 

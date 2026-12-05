@@ -34,6 +34,17 @@ export const CLI_NAMES: Record<OwnCli, string> = {
 }
 
 /**
+ * The AI tool that closed a task, or is at work on your tasks, by its MCP
+ * client name ("claude-code")
+ */
+export function cliNameOf(client: string | undefined): string | undefined {
+  if (!client) return undefined
+  if (/claude/i.test(client)) return CLI_NAMES.claude
+  if (/codex/i.test(client)) return CLI_NAMES.codex
+  return client
+}
+
+/**
  * What a CLI with no Slack connector here says when work needs one: opencode,
  * until Pacenote connects it to Slack. In the app's language unless one is
  * given (English for a run record).

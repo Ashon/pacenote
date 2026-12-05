@@ -19,8 +19,12 @@ import {
 } from 'electron'
 import { HistoryReader } from '../../../src/history/reader.js'
 import { HistoryStore } from '../../../src/history/recorder.js'
-import { keepSpent } from '../../../src/history/spent.js'
-import { consoleSink, createLogger, fileSink } from '../../../src/logger.js'
+import {
+  consoleSink,
+  createLogger,
+  errorText,
+  fileSink,
+} from '../../../src/logger.js'
 import {
   DESKTOP_LOG_FILE,
   LOG_FILE,
@@ -81,8 +85,7 @@ import { DeviceAnswers } from './device-answers.js'
 import { DeviceAsks, MacAsker } from '../../../src/macs/asks.js'
 import { Macs } from '../../../src/macs/macs.js'
 import { SetupFromMac } from '../../../src/macs/setup.js'
-import { macsKey } from '../../../src/macs/channel.js'
-import { SETUP_KEYS, TODO_SETUP_KEYS } from '../../../src/macs/types.js'
+import { SETUP_KEYS } from '../../../src/macs/types.js'
 import { TodoSync } from '../../../src/macs/todo-sync.js'
 import { MacUseWatch, macName } from './macs.js'
 import { FoundHere } from './found.js'
@@ -100,11 +103,11 @@ import { HubPairing } from './hub-pairing.js'
 import { HubInstall } from './hub-install.js'
 import { OpencodeSessions } from './opencode-sessions.js'
 import { claudeLogSize, OpenSessions } from './open-sessions.js'
-import type { TokenUsage } from '../../../src/history/usage.js'
-import type { SessionAsk, SessionLive } from '../../../src/sessions/types.js'
 import { CodexHost } from './codex-host.js'
 import { SessionHost } from './session-host.js'
 import { text as hostText } from './session-host.text.js'
+import { sessionNotices } from './session-notices.js'
+import { takeFromMac } from './from-mac.js'
 import { hubFromLink } from '../../../src/hub/install.js'
 import { SandboxSignIn } from './sandbox-login.js'
 import { SettingsStore } from './settings.js'
@@ -331,6 +334,7 @@ const mainWindow = new MainWindow({
         save: (window) => capture(window, flags.capture!),
       }
     : undefined,
+  away: flags.window,
   log,
 })
 let trayMenu: TrayMenu | undefined
@@ -351,6 +355,12 @@ function toolPath(): string {
   )
   return toolPathCache
 }
+
+/** What a tool Pacenote starts runs with: your environment, with that PATH */
+const toolEnv = (): NodeJS.ProcessEnv => ({
+  ...hostEnv(process.env),
+  PATH: toolPath(),
+})
 
 /**
  * Settings screen that edits the settings file. Works even when the bot is not
@@ -483,60 +493,17 @@ const cliBins = (): Bins => {
  */
 const opencodeSessions = new OpencodeSessions({
   bin: () => cliBins().opencode,
-  env: () => ({ ...hostEnv(process.env), PATH: toolPath() }),
+  env: toolEnv,
 })
 /** The Claude Code sessions open on this Mac, for the Sessions screen */
 const openSessions = new OpenSessions({
   bin: () => cliBins().claude,
-  env: () => ({ ...hostEnv(process.env), PATH: toolPath() }),
+  env: toolEnv,
   home: homedir(),
   warn: (message) => log.warn(message),
 })
-/**
- * What a session Pacenote runs tells while out of sight, as notifications:
- * that it asks something, that its turn is done. Clicked, its page.
- */
-const hostNotices = (tool: 'claude' | 'codex') => {
-  const by = tool === 'claude' ? 'Claude Code' : 'Codex'
-  const notice = (session: string, title: string, body: string) => {
-    if (mainWindow.isFocused() || !Notification.isSupported()) return
-    const shown = new Notification({ title, body })
-    shown.on('click', () =>
-      mainWindow.show(`#/sessions/${encodeURIComponent(`${tool}:${session}`)}`)
-    )
-    shown.on('failed', (_event, error) =>
-      log.warn(`Could not show a notification: ${error}`)
-    )
-    shown.show()
-  }
-  return {
-    onSpent: (_session: string, usage: TokenUsage) =>
-      keepSpent(dataDir, 'session', usage),
-    onChange: (session: string) =>
-      mainWindow.send('pacenote:sessions:changed', `${tool}:${session}`),
-    onLive: (session: string, live: SessionLive) =>
-      mainWindow.send('pacenote:sessions:live', {
-        id: `${tool}:${session}`,
-        live,
-      }),
-    onAsk: (session: string, cwd: string, ask: SessionAsk) => {
-      const t = localized(hostText)
-      notice(
-        session,
-        t.asks(ask.kind, ask.tool, by),
-        t.inFolder(ask.what.split('\n')[0] ?? '', path.basename(cwd))
-      )
-    },
-    onDone: (session: string, cwd: string, did: string) => {
-      const t = localized(hostText)
-      notice(
-        session,
-        t.done(by),
-        t.inFolder(did || t.doneTurn, path.basename(cwd))
-      )
-    },
-  }
-}
+const hostNotices = (tool: 'claude' | 'codex') =>
+  sessionNotices(tool, { mainWindow, dataDir, log })
 /**
  * The Claude Code sessions Pacenote runs, from their pages: each change read
  * again by the window, each ask and each turn done told as a notification
@@ -544,7 +511,7 @@ const hostNotices = (tool: 'claude' | 'codex') => {
  */
 const sessionHost = new SessionHost({
   bin: () => cliBins().claude,
-  env: () => ({ ...hostEnv(process.env), PATH: toolPath() }),
+  env: toolEnv,
   warn: (message) => log.warn(message),
   // Grown since its turn here: continued somewhere else, resumed again
   logSize: (session) => claudeLogSize(homedir(), session),
@@ -553,7 +520,7 @@ const sessionHost = new SessionHost({
 /** The Codex sessions Pacenote runs (Z2), as Claude Code's */
 const codexHost = new CodexHost({
   bin: () => cliBins().codex,
-  env: () => ({ ...hostEnv(process.env), PATH: toolPath() }),
+  env: toolEnv,
   version: app.getVersion(),
   warn: (message) => log.warn(message),
   logSize: (file) => {
@@ -779,60 +746,7 @@ if (supervisor) {
       id: thisMac.id,
       name: flags.macs.name ?? macName(),
     }),
-    // What your other Mac sent, as this Mac's setup takes it (FromMacMode):
-    // Pace's its Slack app, who Pace answers and how Todo collects; Todo's
-    // first run how Todo collects; a Mac set up already the key alone. This
-    // Mac's own choices stay as they are.
-    apply: async (payload, from, mode) => {
-      if (mode !== 'pace') {
-        // The key your Macs know each other by; from Pacenote before 0.6.13,
-        // the one its Slack app's token makes
-        const token = payload.values.SLACK_APP_TOKEN
-        const group =
-          payload.group ?? (token ? macsKey(token).toString('base64') : '')
-        if (!(await thisMac.joinGroup(group)))
-          throw new Error(localized(text).noKeyToShare(from.name))
-        if (mode === 'todo') {
-          const values: Record<string, string> = {}
-          for (const key of TODO_SETUP_KEYS) {
-            const value = payload.values[key]
-            if (typeof value === 'string') values[key] = value
-          }
-          const issues = settings.save({ ...values, TASKS: 'on' })
-          if (issues.length > 0)
-            throw new Error(issues.map((issue) => issue.message).join(' '))
-        }
-        await thisMac.setFollow(true)
-        if (from.address) thisMac.addAddress(from.address)
-        return
-      }
-      const values: Record<string, string> = {}
-      for (const key of SETUP_KEYS) {
-        const value = payload.values[key]
-        if (typeof value === 'string') values[key] = value
-      }
-      if (!values.SLACK_APP_TOKEN || !values.SLACK_BOT_TOKEN)
-        throw new Error(localized(text).noSlackAppToShare(from.name))
-      const issues = settings.save(values)
-      if (issues.length > 0)
-        throw new Error(issues.map((issue) => issue.message).join(' '))
-      // The key your Macs know each other by, kept only when it is not your
-      // Slack app's own (saved just now): Add a device made it on a Mac with no
-      // Slack app of its own
-      if (payload.group) await thisMac.joinGroup(payload.group)
-      const owner = (values.MENTION_ALLOWED_USERS ?? '').split(/[\s,]+/)[0]
-      const me = payload.me ?? (owner ? { id: owner, name: owner } : undefined)
-      setup.save({
-        slack: 'app',
-        step: 'review',
-        fromMac: from.name,
-        ...(me ? { me } : {}),
-      })
-      await thisMac.setFollow(true)
-      if (from.address) thisMac.addAddress(from.address)
-      // This is the Mac in use: Pace moves here once it runs
-      thisMac.claimWhenReady()
-    },
+    apply: takeFromMac({ mac: thisMac, settings, setup }),
     log: (message) => log.info(message),
     bonjour: flags.macs.bonjour,
   })
@@ -885,9 +799,6 @@ function resolveDataDir(): string {
   }
   return dataDirFor(value)
 }
-
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
 
 function botSummary(): {
   label: string
@@ -1327,6 +1238,8 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(async () => {
+      // Beside your work, not in front of it: no Dock icon, never the front app
+      if (flags.window) app.setActivationPolicy('accessory')
       screenFiles.registerAppProtocol()
       // pacenote:// links (the hub installer's, a teammate's share link's),
       // for this copy of the app

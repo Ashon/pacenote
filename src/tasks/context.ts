@@ -1,13 +1,13 @@
 import { getLocale, localized, type Locale } from '../i18n/locale.js'
 import type { Outcome } from '../you/types.js'
 import { text } from './context.text.js'
+import { CLI_NAMES, cliNameOf } from './own-ai.js'
 import type {
   RelatedRun,
   RelatedTask,
   TaskContext,
   TaskView,
   WorkEntry,
-  WorkTool,
 } from './types.js'
 import { workFor } from './work.js'
 
@@ -19,20 +19,6 @@ import { workFor } from './work.js'
  */
 
 const SHOWN = 3
-
-export const TOOL_LABEL: Record<WorkTool, string> = {
-  claude: 'Claude Code',
-  codex: 'Codex',
-  opencode: 'opencode',
-}
-
-/** The AI tool that closed a task, by its MCP client name ("claude-code") */
-function toolName(client: string | undefined): string | undefined {
-  if (!client) return undefined
-  if (/claude/i.test(client)) return TOOL_LABEL.claude
-  if (/codex/i.test(client)) return TOOL_LABEL.codex
-  return client
-}
 
 type Session = Extract<WorkEntry, { kind: 'session' }>
 
@@ -53,7 +39,7 @@ export function outcomeFacts(
 ): Outcome | undefined {
   const session = lastSession(work, task.id)
   if (task.status === 'closed' && task.closed) {
-    const by = toolName(task.closed.by)
+    const by = cliNameOf(task.closed.by)
     if (by)
       return {
         kind: 'done-in',
@@ -85,7 +71,7 @@ export function outcomeWords(
       // The note is the AI tool's, as it closed the task
       return [t.doneIn(outcome.by), outcome.note].filter(Boolean).join(' · ')
     case 'done':
-      return outcome.tool ? t.doneIn(TOOL_LABEL[outcome.tool]) : t.done
+      return outcome.tool ? t.doneIn(CLI_NAMES[outcome.tool]) : t.done
     case 'replied':
     case 'checked':
     case 'settled':
@@ -94,7 +80,7 @@ export function outcomeWords(
     case 'done-already':
       return t.doneAlready
     case 'worked':
-      return t.workedIn(TOOL_LABEL[outcome.tool])
+      return t.workedIn(CLI_NAMES[outcome.tool])
   }
 }
 

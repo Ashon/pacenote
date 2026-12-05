@@ -2,8 +2,6 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '../src/i18n/locale.js'
@@ -23,6 +21,7 @@ import {
 } from '../src/you/recap.js'
 import type { SessionMark } from '../src/you/sessions.js'
 import type { AreaRecord } from '../src/you/types.js'
+import { connectClient } from './helpers/mcp.js'
 
 /** Thursday Oct 15 2026, 9:30 on this Mac */
 const NOW = new Date(2026, 9, 15, 9, 30).getTime()
@@ -448,9 +447,7 @@ describe('my_recap', () => {
     })
     const server = new McpServer({ name: 'pacenote', version: 'test' })
     registerTaskTools(server, { dataDir: data, settings: () => settings })
-    const client = new Client({ name: 'claude-code', version: '1' })
-    const [a, b] = InMemoryTransport.createLinkedPair()
-    await Promise.all([server.connect(a), client.connect(b)])
+    const client = await connectClient(server)
     const result = await client.callTool({
       name: 'my_recap',
       arguments: { period: 'week' },

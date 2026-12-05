@@ -1,11 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { diagnosticsText, tailFile } from '../apps/desktop/src/diagnostics.js'
+import { tempDir } from './helpers/temp.js'
 
-const dir = mkdtempSync(path.join(tmpdir(), 'pacenote-diagnostics-'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+const dir = tempDir('pacenote-diagnostics-')
 
 describe('diagnostics', () => {
   it('says secret settings are set, and takes secret values out everywhere', () => {

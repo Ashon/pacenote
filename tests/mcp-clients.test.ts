@@ -1,15 +1,7 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { applyEdits, modify } from 'jsonc-parser'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { CommandResult } from '../apps/desktop/src/command.js'
 import {
   McpClients,
@@ -27,9 +19,9 @@ import {
   opencodeWithout,
   parseOpencodeConfig,
 } from '../src/history/opencode-config.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-mcp-clients-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-mcp-clients-')
 
 const APP = '/Applications/Pacenote.app/Contents/MacOS/Pacenote'
 const SCRIPT =

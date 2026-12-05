@@ -55,7 +55,6 @@ export class Bundler {
       log: Logger
       /** Called when what is filling or suggested changes */
       onChange: () => void
-      settleMs?: number
     }
   ) {}
 
@@ -84,10 +83,7 @@ export class Bundler {
   /** Your tasks changed on disk: look after they settle, now and then */
   changed(): void {
     clearTimeout(this.timer)
-    this.timer = setTimeout(
-      () => void this.run(),
-      this.options.settleMs ?? SETTLE_MS
-    )
+    this.timer = setTimeout(() => void this.run(), SETTLE_MS)
     this.timer.unref?.()
   }
 

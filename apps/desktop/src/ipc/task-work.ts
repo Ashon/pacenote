@@ -17,8 +17,8 @@ import {
   outcomeOf,
   taskContext,
   threadOf,
-  TOOL_LABEL,
 } from '../../../../src/tasks/context.js'
+import { CLI_NAMES } from '../../../../src/tasks/own-ai.js'
 import { repoFolder, saveRepo } from '../../../../src/tasks/folders.js'
 import { groupAround, readBundles } from '../../../../src/tasks/bundles.js'
 import { allTaskViews } from '../../../../src/tasks/store.js'
@@ -40,20 +40,22 @@ import {
 import { addFollowUp, closeTask } from '../../../../src/tasks/write.js'
 import { draftReply } from '../drafter.js'
 import {
-  findClaudeSession,
-  findCodexSession,
   handoffPrompt,
   openSession,
-  readSessionLog,
-  readSessionTalk,
   resumeCommand,
   resumeSession,
-  sessionFile,
   signInCli,
   terminalOf,
   type HandoffOptions,
-  type Session,
 } from '../handoff.js'
+import {
+  findClaudeSession,
+  findCodexSession,
+  readSessionLog,
+  readSessionTalk,
+  sessionFile,
+  type Session,
+} from '../session-log.js'
 import { text } from '../main.text.js'
 import { appMcpLaunch } from '../mcp-clients.js'
 import type { OpencodeSessions } from '../opencode-sessions.js'
@@ -118,7 +120,6 @@ export function registerTaskWorkIpc(
   const env = () => settings.effectiveEnv()
   const handoff = (): HandoffOptions => ({
     dataDir,
-    home: homedir(),
     bin: (tool) => cliBins()[tool],
     terminal: () => terminalOf(env().TASKS_TERMINAL),
     planFirst: () => env().TASKS_PLAN_FIRST !== 'off',
@@ -440,10 +441,10 @@ export function registerTaskWorkIpc(
       return opencodeSessions
         .log(entry)
         .then((items) =>
-          items ? { items } : { error: t.noSessionLog(TOOL_LABEL.opencode) }
+          items ? { items } : { error: t.noSessionLog(CLI_NAMES.opencode) }
         )
     const file = sessionFile(homedir(), entry)
-    if (!file) return { error: t.noSessionLog(TOOL_LABEL[entry.tool]) }
+    if (!file) return { error: t.noSessionLog(CLI_NAMES[entry.tool]) }
     return orError(() => ({ items: readSessionLog(file, entry.tool) }))
   })
 }

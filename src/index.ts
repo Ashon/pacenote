@@ -3,7 +3,13 @@ import path from 'node:path'
 import { configFingerprint, loadConfig } from './config.js'
 import { HistoryReader } from './history/reader.js'
 import { HistoryStore } from './history/recorder.js'
-import { consoleSink, createLogger, fileSink, type Logger } from './logger.js'
+import {
+  consoleSink,
+  createLogger,
+  errorText,
+  fileSink,
+  type Logger,
+} from './logger.js'
 import { InflightStore } from './mention/inflight.js'
 import { failureAdvice } from './mention/failure.js'
 import { MentionResponder } from './mention/responder.js'
@@ -358,7 +364,7 @@ async function main(): Promise<void> {
 }
 
 const fail = (err: unknown) => {
-  const message = err instanceof Error ? err.message : String(err)
+  const message = errorText(err)
   const text = running
     ? `Stopped on an unhandled error: ${message}`
     : `Startup failed: ${message}`

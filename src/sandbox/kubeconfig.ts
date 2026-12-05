@@ -46,7 +46,7 @@ export const kubeconfigPath = (processEnv: NodeJS.ProcessEnv): string =>
 const buildPath = (processEnv: NodeJS.ProcessEnv) =>
   path.join(brokerRuntimeDir(processEnv), 'kubeconfig.json')
 
-export const accountOf = (env: BrokerEnv): K8sAccount => ({
+const accountOf = (env: BrokerEnv): K8sAccount => ({
   serviceAccount: env.OPS_K8S_SA,
   namespace: env.OPS_K8S_SA_NAMESPACE,
 })

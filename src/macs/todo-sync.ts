@@ -21,7 +21,7 @@ import {
   withTasksLock,
   writeTasks,
 } from '../tasks/store.js'
-import { readJson, writeJson } from '../json-file.js'
+import { writeJson } from '../json-file.js'
 import { cleanStages, type StageRecords } from '../tasks/stage.js'
 import type {
   CollectionRecord,
@@ -31,6 +31,7 @@ import type {
 } from '../tasks/types.js'
 import { changeWork, readWork, WORK_FILE } from '../tasks/work.js'
 import { RECAPS_FILE, readWritten } from '../you/recap.js'
+import { keepRecaps } from '../you/spent.js'
 import { changeYou, readYou, YOU_FILE } from '../you/store.js'
 import type { Written, YouFile } from '../you/types.js'
 import type { Macs } from './macs.js'
@@ -258,14 +259,9 @@ export class TodoSync {
       if (parts.written) {
         known.set('written', hash(parts.written))
         const local = readWritten(dataDir)
-        write(local, mergeLatest(local, parts.written), (merged) => {
-          const file = path.join(dataDir, RECAPS_FILE)
-          writeJson(file, {
-            ...readJson<object>(file, {}),
-            version: 1,
-            written: merged,
-          })
-        })
+        write(local, mergeLatest(local, parts.written), (merged) =>
+          keepRecaps(dataDir, { written: merged })
+        )
       }
       if (parts.you) {
         known.set('you', hash(parts.you))

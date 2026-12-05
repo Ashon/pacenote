@@ -1,11 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   readSessionImage,
   readSessionTalk,
-} from '../apps/desktop/src/handoff.js'
+} from '../apps/desktop/src/session-log.js'
 import {
   codexAnswer,
   codexAskOf,
@@ -20,9 +19,9 @@ import {
   patchFiles,
   shellCommand,
 } from '../src/sessions/codex.js'
+import { tempDir } from './helpers/temp.js'
 
-const dir = mkdtempSync(path.join(tmpdir(), 'pacenote-codex-'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+const dir = tempDir('pacenote-codex-')
 
 describe('what Pacenote says to codex app-server', () => {
   it('runs each mode as Codex has it, at a thread start and for a turn after', () => {

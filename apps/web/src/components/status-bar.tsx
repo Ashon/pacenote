@@ -26,7 +26,7 @@ import { formatRelative } from '@/lib/format'
 import { useText } from '@/lib/i18n'
 import { SkeletonWord } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { botKnown, describeBot, TONE_CLASS } from './bot-state'
+import { botKnown, describeBot, TONE_CLASS } from './pace/bot-state'
 import { text } from './status-bar.text'
 
 /**

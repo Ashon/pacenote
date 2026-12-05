@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -10,9 +9,8 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   draftCommand,
   draftFrom,
@@ -24,26 +22,28 @@ import {
   chooseTerminal,
   codexThreadLink,
   commandScript,
-  findClaudeSession,
-  findCodexSession,
   handoffPrompt,
   LINK_PROMPT_CHARS,
   openSession,
-  lastActive,
-  readSessionLog,
-  readSessionImage,
-  readSessionTalk,
   resumeCommand,
   resumeSession,
-  sessionFile,
   shellQuote,
   signInCli,
   signInScript,
   startSession,
   terminalOf,
   type HandoffOptions,
-  type Session,
 } from '../apps/desktop/src/handoff.js'
+import {
+  findClaudeSession,
+  findCodexSession,
+  lastActive,
+  readSessionLog,
+  readSessionImage,
+  readSessionTalk,
+  sessionFile,
+  type Session,
+} from '../apps/desktop/src/session-log.js'
 import {
   checkFolder,
   findRepoFolders,
@@ -56,9 +56,9 @@ import {
 import { saidParts } from '../src/sessions/said.js'
 import { writeTools } from '../src/tasks/sources.js'
 import type { TaskContext, TaskView } from '../src/tasks/types.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-handoff-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-handoff-')
 const dir = (...parts: string[]) => {
   const at = path.join(root, ...parts)
   mkdirSync(at, { recursive: true })
@@ -470,7 +470,6 @@ describe('the handoff', () => {
     const opened: string[] = []
     const options: HandoffOptions = {
       dataDir: data,
-      home: dir('start-home'),
       bin: (tool) => `/opt/${tool}`,
       terminal: () => 'terminal',
       planFirst: () => true,
@@ -540,7 +539,6 @@ describe('the handoff', () => {
     const opened: { file: string; terminal: string }[] = []
     await signInCli({
       dataDir: dir('sign-in-data'),
-      home: dir('sign-in-home'),
       bin: (tool) => `/opt/${tool}`,
       terminal: () => 'iterm',
       planFirst: () => true,
@@ -609,7 +607,6 @@ describe('the handoff', () => {
     let openIn: 'app' | 'terminal' = 'app'
     const options: HandoffOptions = {
       dataDir: dir('app-data'),
-      home: dir('app-home'),
       bin: (tool) => `/opt/${tool}`,
       terminal: () => 'terminal',
       planFirst: () => false,

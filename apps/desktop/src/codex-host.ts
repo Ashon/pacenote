@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process'
-import { createInterface } from 'node:readline'
 import {
   CODEX_DEFAULT_MODE,
   CODEX_ORIGINATOR,
@@ -14,19 +12,20 @@ import {
   isCodexMode,
 } from '../../../src/sessions/codex.js'
 import type { SessionImage } from '../../../src/sessions/images.js'
-import { QUEUED_CHARS } from '../../../src/sessions/sent.js'
-import type {
-  CodexMode,
-  SessionAsk,
-  SessionLive,
-} from '../../../src/sessions/types.js'
+import type { CodexMode, SessionAsk } from '../../../src/sessions/types.js'
 import {
   addUsage,
   NO_USAGE,
   type TokenUsage,
 } from '../../../src/history/usage.js'
-import { MINUTE, SECOND } from '../../../src/time.js'
-import type { HostedSession, HostProcess } from './session-host.js'
+import { SECOND } from '../../../src/time.js'
+import {
+  firstLine,
+  type HostProcess,
+  type Run,
+  RunHost,
+  type RunHostOptions,
+} from './run-host.js'
 
 /**
  * The Codex sessions Pacenote runs on this Mac (Z2): each is the installed
@@ -44,37 +43,9 @@ import type { HostedSession, HostProcess } from './session-host.js'
  * to it.
  */
 
-export interface CodexHostOptions {
-  /** Codex's command (CODEX_BIN) */
-  bin: () => string
-  /** What it runs with: your environment, with the tools' PATH */
-  env: () => NodeJS.ProcessEnv
+export interface CodexHostOptions extends RunHostOptions {
   /** Pacenote's version, told to Codex as it starts */
   version: string
-  warn: (message: string) => void
-  /** Something about a session changed: its page and the list read again */
-  onChange: (session: string) => void
-  /** What it does this moment changed: at most every LIVE_MS */
-  onLive?: (session: string, live: SessionLive) => void
-  /** A session asks something: told as a notification when out of sight */
-  onAsk?: (session: string, cwd: string, ask: SessionAsk) => void
-  /** A session's turn is done: told as a notification when out of sight */
-  onDone?: (session: string, cwd: string, did: string) => void
-  /** What a turn spent, for the Overview's tokens per day */
-  onSpent?: (session: string, usage: TokenUsage) => void
-  /** How long a session with nothing to do keeps running */
-  idleMs?: number
-  /**
-   * How big a session's log is now: grown since its turn here ended, it was
-   * continued somewhere else in the meantime
-   */
-  logSize?: (file: string) => number | undefined
-  /** How long after its turn its log has had all of it written */
-  settleMs?: number
-  /** How long Codex has to answer what Pacenote asks it */
-  answerMs?: number
-  /** Tests stand in for Codex */
-  spawn?: (bin: string, args: string[], cwd: string) => HostProcess
 }
 
 type RpcId = number | string
@@ -85,14 +56,9 @@ interface Pending {
   timer: NodeJS.Timeout
 }
 
-interface Hosted {
+interface Hosted extends Run {
   /** The thread's id, once Codex starts it */
   session: string
-  cwd: string
-  name?: string
-  proc: HostProcess
-  live: SessionLive
-  /** Its asks, in the order they came, with what answering needs */
   asks: Map<
     string,
     {
@@ -102,7 +68,6 @@ interface Hosted {
       params: Record<string, unknown>
     }
   >
-  startedAt: string
   /** Its log, as Codex says where it keeps it */
   file?: string
   /** The turn it is on */
@@ -123,67 +88,26 @@ interface Hosted {
   spent?: TokenUsage
   pending: Map<RpcId, Pending>
   next: number
-  idle?: NodeJS.Timeout
-  liveSoon?: NodeJS.Timeout
-  settled?: number
-  settle?: NodeJS.Timeout
-  /** You stopped its turn: the turn's end is no error */
-  stopping?: boolean
-  /** You ended it, or Pacenote is quitting */
-  ending?: boolean
-  stderr: string
 }
 
-const IDLE_MS = 30 * MINUTE
+/** How long Codex has to answer what Pacenote asks it */
 const ANSWER_MS = 60 * SECOND
-const STDERR_CHARS = 2000
-const LIVE_MS = 120
-const DRAFT_CHARS = 12_000
-const SETTLE_MS = 5 * SECOND
-const GONE_MS = 5 * SECOND
 
-export class CodexHost {
-  private readonly hosted = new Map<string, Hosted>()
-  /** Why a session's run stopped short, until you send it something again */
-  private readonly failed = new Map<string, string>()
+export class CodexHost extends RunHost<Hosted, CodexHostOptions> {
+  protected readonly tool = 'Codex'
   /** The mode a session ran with, to resume it with again */
   private readonly modes = new Map<string, CodexMode>()
   /** Each session's log, as Codex said, once its run here ended */
   private readonly logs = new Map<string, string>()
 
-  constructor(private readonly options: CodexHostOptions) {}
-
-  get(session: string): SessionLive | undefined {
-    const h = this.hosted.get(session)
-    if (h) return { ...h.live }
-    const error = this.failed.get(session)
-    return error ? { busy: false, error } : undefined
-  }
-
-  has(session: string): boolean {
-    return this.hosted.has(session)
+  /** Codex's log is known by its file, once Codex says where it is */
+  protected logKey(h: Hosted): string | undefined {
+    return h.file
   }
 
   /** Its log, as Codex said where it keeps it */
   file(session: string): string | undefined {
     return this.hosted.get(session)?.file ?? this.logs.get(session)
-  }
-
-  list(): HostedSession[] {
-    return [...this.hosted.values()].map((h) => ({
-      session: h.session,
-      cwd: h.cwd,
-      ...(h.name ? { name: h.name } : {}),
-      busy: h.live.busy,
-      ...(h.live.ask ? { asks: h.live.ask.kind } : {}),
-      startedAt: h.startedAt,
-      ...(h.proc.pid ? { pid: h.proc.pid } : {}),
-    }))
-  }
-
-  /** How many are on a turn: Pacenote asks before it quits on one */
-  working(): number {
-    return [...this.hosted.values()].filter((h) => h.live.busy).length
   }
 
   /**
@@ -274,7 +198,7 @@ export class CodexHost {
     const asked = h?.asks.get(ask)
     if (!h || !asked) return { error: 'gone' }
     h.asks.delete(ask)
-    h.live.ask = h.asks.values().next().value?.ask
+    this.nextAsk(h)
     const wrote = this.respond(
       h,
       asked.rpc,
@@ -318,17 +242,6 @@ export class CodexHost {
     return {}
   }
 
-  /** Ends its run: the conversation stays in Codex's log, to resume anywhere */
-  end(session: string): void {
-    const h = this.hosted.get(session)
-    if (h) this.kill(h)
-  }
-
-  /** Ends them all: Pacenote is quitting */
-  endAll(): void {
-    for (const session of [...this.hosted.keys()]) this.end(session)
-  }
-
   /** Starts codex app-server in the folder */
   private make(
     session: string,
@@ -339,13 +252,7 @@ export class CodexHost {
     this.failed.delete(session)
     let proc: HostProcess
     try {
-      proc = this.options.spawn
-        ? this.options.spawn(this.options.bin(), ['app-server'], cwd)
-        : spawn(this.options.bin(), ['app-server'], {
-            cwd,
-            env: this.options.env(),
-            stdio: ['pipe', 'pipe', 'pipe'],
-          })
+      proc = this.launch(['app-server'], cwd)
     } catch (error) {
       return { error: (error as Error).message }
     }
@@ -363,23 +270,7 @@ export class CodexHost {
       next: 1,
       stderr: '',
     }
-    proc.stdin?.on('error', () => {
-      // It went: its exit says why
-    })
-    if (proc.stdout)
-      createInterface({ input: proc.stdout }).on('line', (line) =>
-        this.read(h, line)
-      )
-    proc.stderr?.on('data', (chunk: Buffer) => {
-      h.stderr = (h.stderr + String(chunk)).slice(-STDERR_CHARS)
-    })
-    proc.on('error', (error) => this.gone(h, error.message))
-    proc.on('exit', (code) =>
-      this.gone(
-        h,
-        code ? lastLine(h.stderr) || `Codex stopped (${code}).` : undefined
-      )
-    )
+    this.wire(h)
     return h
   }
 
@@ -430,21 +321,8 @@ export class CodexHost {
     if (!h.proc.stdin?.writable) return { error: 'gone' }
     const input = codexInput(text, images)
     const onTurn = h.live.busy
-    h.live.queued = [
-      ...(h.live.queued ?? []),
-      {
-        text: text.slice(0, QUEUED_CHARS),
-        at: new Date().toISOString(),
-        ...(images.length ? { images: images.length } : {}),
-      },
-    ]
-    clearTimeout(h.idle)
-    clearTimeout(h.settle)
-    h.settled = undefined
-    if (!h.live.busy) h.live.since = new Date().toISOString()
-    h.live.busy = true
-    h.live.error = undefined
-    this.options.onChange(h.session)
+    this.queue(h, text, images.length)
+    this.typed(h)
     if (onTurn) {
       await h.starting?.catch(() => undefined)
       if (h.turn)
@@ -504,7 +382,7 @@ export class CodexHost {
       const timer = setTimeout(() => {
         h.pending.delete(id)
         reject(new Error(`Codex did not answer ${method}.`))
-      }, this.options.answerMs ?? ANSWER_MS)
+      }, ANSWER_MS)
       timer.unref?.()
       h.pending.set(id, { resolve, reject, timer })
       h.proc.stdin!.write(line({ jsonrpc: '2.0', id, method, params }))
@@ -528,7 +406,7 @@ export class CodexHost {
     return {}
   }
 
-  private read(h: Hosted, raw: string): void {
+  protected read(h: Hosted, raw: string): void {
     let message: Record<string, unknown>
     try {
       message = JSON.parse(raw) as Record<string, unknown>
@@ -599,9 +477,7 @@ export class CodexHost {
       return
     }
     h.asks.set(ask.id, { ask, rpc: id, method, params })
-    h.live.ask ??= ask
-    this.options.onChange(h.session)
-    this.options.onAsk?.(h.session, h.cwd, ask)
+    this.asking(h, ask)
   }
 
   /** What Codex tells as the session goes */
@@ -625,9 +501,7 @@ export class CodexHost {
         return
       case 'item/agentMessage/delta':
         if (!h.live.busy || typeof params.delta !== 'string') return
-        h.live.doing = 'writing'
-        h.live.draft = ((h.live.draft ?? '') + params.delta).slice(-DRAFT_CHARS)
-        this.liveSoon(h)
+        this.draft(h, params.delta)
         return
       case 'thread/tokenUsage/updated': {
         const usage = params.tokenUsage as
@@ -648,7 +522,7 @@ export class CodexHost {
         // Answered another way: the turn it was on stopped
         for (const [key, asked] of h.asks)
           if (asked.rpc === params.requestId) h.asks.delete(key)
-        h.live.ask = h.asks.values().next().value?.ask
+        this.nextAsk(h)
         this.options.onChange(h.session)
         return
       }
@@ -722,26 +596,12 @@ export class CodexHost {
 
   /** Something you sent, told back as Codex reads it */
   private taken(h: Hosted, said: string) {
-    const queued = h.live.queued ?? []
-    if (!queued.length) return
-    const text = said.slice(0, QUEUED_CHARS)
-    const at = queued.findIndex((sent) => sent.text === text)
-    const left = queued.filter((_, index) => index !== (at < 0 ? 0 : at))
-    h.live.queued = left.length ? left : undefined
-    this.options.onChange(h.session)
+    if (h.live.queued?.length) this.unqueue(h, said)
   }
 
   private turnDone(h: Hosted, turn: Record<string, unknown>) {
     const status = turn.status
-    h.live.busy = false
-    h.live.step = undefined
-    h.live.doing = undefined
-    h.live.draft = undefined
-    h.live.since = undefined
-    clearTimeout(h.liveSoon)
-    h.liveSoon = undefined
-    h.asks.clear()
-    h.live.ask = undefined
+    this.rest(h)
     const error = (turn.error as { message?: unknown } | null | undefined)
       ?.message
     h.live.error =
@@ -758,72 +618,13 @@ export class CodexHost {
     if (status === 'completed' && !h.stopping)
       this.options.onDone?.(h.session, h.cwd, firstLine(h.said ?? ''))
     h.said = undefined
-    h.stopping = false
     h.turn = undefined
     h.files.clear()
     h.taken.clear()
-    this.idleEnd(h)
-    this.settleSoon(h)
-    this.options.onChange(h.session)
+    this.rested(h)
   }
 
-  private settleSoon(h: Hosted): void {
-    clearTimeout(h.settle)
-    h.settled = undefined
-    if (!this.options.logSize || !h.file) return
-    const file = h.file
-    h.settle = setTimeout(() => {
-      h.settled = this.options.logSize?.(file)
-    }, this.options.settleMs ?? SETTLE_MS)
-    h.settle.unref?.()
-  }
-
-  /** Continued somewhere else since its turn here, while it rested */
-  private movedOn(h: Hosted): boolean {
-    if (h.live.busy || h.live.ask || h.settled === undefined || !h.file)
-      return false
-    const size = this.options.logSize?.(h.file)
-    return size !== undefined && size !== h.settled
-  }
-
-  /** Ends its run and waits for it to go, so it writes no more to its log */
-  private ended(h: Hosted): Promise<void> {
-    return new Promise((resolve) => {
-      const timer = setTimeout(resolve, GONE_MS)
-      h.proc.on('exit', () => {
-        clearTimeout(timer)
-        resolve()
-      })
-      this.kill(h)
-    })
-  }
-
-  private liveSoon(h: Hosted): void {
-    if (h.liveSoon || !this.options.onLive) return
-    h.liveSoon = setTimeout(() => {
-      h.liveSoon = undefined
-      if (this.hosted.get(h.session) === h)
-        this.options.onLive?.(h.session, { ...h.live })
-    }, LIVE_MS)
-    h.liveSoon.unref?.()
-  }
-
-  private idleEnd(h: Hosted): void {
-    clearTimeout(h.idle)
-    h.idle = setTimeout(() => {
-      if (!h.live.busy && !h.live.ask) this.end(h.session)
-    }, this.options.idleMs ?? IDLE_MS)
-    h.idle.unref?.()
-  }
-
-  private kill(h: Hosted): void {
-    h.ending = true
-    h.proc.stdin?.end()
-    h.proc.kill('SIGTERM')
-    this.forget(h)
-  }
-
-  private gone(h: Hosted, error: string | undefined): void {
+  protected gone(h: Hosted, error: string | undefined): void {
     for (const pending of h.pending.values()) {
       clearTimeout(pending.timer)
       pending.reject(new Error(error ?? 'Codex stopped.'))
@@ -837,10 +638,8 @@ export class CodexHost {
     this.forget(h)
   }
 
-  private forget(h: Hosted): void {
-    clearTimeout(h.idle)
-    clearTimeout(h.liveSoon)
-    clearTimeout(h.settle)
+  protected forget(h: Hosted): void {
+    this.clearTimers(h)
     if (!h.session) return
     if (isCodexMode(h.live.mode)) this.modes.set(h.session, h.live.mode)
     if (h.file) this.logs.set(h.session, h.file)
@@ -852,20 +651,3 @@ export class CodexHost {
 }
 
 const line = (value: unknown) => `${JSON.stringify(value)}\n`
-
-/** The first line said, for a notification */
-const firstLine = (text: string) =>
-  text
-    .trim()
-    .split('\n')
-    .map((each) => each.trim())
-    .find(Boolean)
-    ?.slice(0, 200) ?? ''
-
-const lastLine = (text: string) =>
-  text
-    .trim()
-    .split('\n')
-    .map((each) => each.trim())
-    .filter(Boolean)
-    .pop()

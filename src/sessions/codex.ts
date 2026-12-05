@@ -23,7 +23,7 @@ export const CODEX_ORIGINATOR = 'pacenote'
 export const CODEX_SESSIONS_MIN_VERSION = '0.163.0'
 
 /** The modes you pick under a Codex session's composer, in this order */
-export const CODEX_MODES: readonly CodexMode[] = [
+const CODEX_MODES: readonly CodexMode[] = [
   'read-only',
   'workspace',
   'full-access',

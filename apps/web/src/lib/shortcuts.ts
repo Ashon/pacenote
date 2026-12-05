@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { isMac } from './platform'
 
 /**
@@ -284,9 +284,4 @@ const held = (() => {
  */
 export function useKeysWatch() {
   useEffect(() => held.subscribe(() => {}), [])
-}
-
-/** Whether the keys show now, for what has to know it as it renders */
-export function useKeysShown(): boolean {
-  return useSyncExternalStore(held.subscribe, held.shown, () => false)
 }

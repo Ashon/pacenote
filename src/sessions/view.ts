@@ -20,9 +20,9 @@ import type {
  */
 
 /** A session that stopped this recently is your turn; longer ago, quiet */
-export const TURN_MS = 30 * MINUTE
+const TURN_MS = 30 * MINUTE
 /** Told from its log alone: one that wrote this recently is working */
-export const WORKING_MS = MINUTE
+const WORKING_MS = MINUTE
 /** What you typed, at most this many on a row, newest first */
 const TYPED = 3
 const TYPED_CHARS = 200

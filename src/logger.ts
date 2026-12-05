@@ -99,3 +99,7 @@ export function createLogger(
     child: (child) => createLogger(level, `${scope}:${child}`, sinks),
   }
 }
+
+/** What went wrong, in words: an error's message, or whatever was thrown */
+export const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)

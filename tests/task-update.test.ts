@@ -1,8 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { registerTaskTools } from '../src/tasks/mcp.js'
@@ -15,9 +11,10 @@ import {
   updateTask,
   type NewTask,
 } from '../src/tasks/write.js'
+import { tempDir } from './helpers/temp.js'
+import { connectClient } from './helpers/mcp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-task-update-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-task-update-')
 const dir = (name: string) => path.join(root, name)
 
 const NOW = Date.parse('2026-10-14T03:00:00Z')
@@ -160,10 +157,7 @@ describe('update_task over MCP', () => {
   async function connect(data: string) {
     const server = new McpServer({ name: 'pacenote', version: 'test' })
     registerTaskTools(server, { dataDir: data, settings: () => on })
-    const client = new Client({ name: 'claude-code', version: '1' })
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    await server.connect(serverSide)
-    await client.connect(clientSide)
+    const client = await connectClient(server)
     const call = async (name: string, args: Record<string, unknown> = {}) => {
       const result = await client.callTool({ name, arguments: args })
       const [content] = result.content as { type: string; text: string }[]

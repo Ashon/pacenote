@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { HistoryReader } from '../src/history/reader.js'
 import { systemPrompt } from '../src/mention/prompt.js'
 import { serveOwnTools, type OwnToolsOptions } from '../src/pace/tools.js'
@@ -14,9 +14,9 @@ import type { TasksSettings } from '../src/tasks/settings.js'
 import { readTasks } from '../src/tasks/store.js'
 import { addFollowUp, addTasks } from '../src/tasks/write.js'
 import { countYou } from '../src/you/store.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-own-tools-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-own-tools-')
 
 const OWNER = 'U0ASHON'
 const settings = (on = true): TasksSettings => ({

@@ -10,7 +10,7 @@ import {
 import { outcomeFacts, outcomeWords } from '../tasks/context.js'
 import { readRepos } from '../tasks/folders.js'
 import { allTaskViews } from '../tasks/store.js'
-import { readJson, writeJson } from '../json-file.js'
+import { readJson } from '../json-file.js'
 import type { TaskView, WorkEntry } from '../tasks/types.js'
 import { readWork } from '../tasks/work.js'
 import {
@@ -25,7 +25,7 @@ import {
 } from './areas.js'
 import { text } from './recap.text.js'
 import { sessionMarks, type SessionMark } from './sessions.js'
-import { RECAPS_FILE } from './spent.js'
+import { keepRecaps, RECAPS_FILE } from './spent.js'
 import { readYou } from './store.js'
 import type {
   AreaRecord,
@@ -643,10 +643,9 @@ export function keepWritten(
   key: string,
   written: Written
 ): void {
-  const file = path.join(dataDir, RECAPS_FILE)
   const all = readWritten(dataDir)
   all[`${period}:${key}`] = written
-  writeJson(file, { ...readJson<object>(file, {}), version: 1, written: all })
+  keepRecaps(dataDir, { written: all })
 }
 
 /**

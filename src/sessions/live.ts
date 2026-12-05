@@ -73,7 +73,7 @@ function whatOf(kind: SessionAskKind, input: unknown): string {
 }
 
 /** The rule "allow in this session" adds, when Claude Code offers one */
-export function ruleOf(request: CanUseTool): AskRule | undefined {
+function ruleOf(request: CanUseTool): AskRule | undefined {
   for (const suggestion of request.permission_suggestions ?? [])
     if (suggestion.type === 'addRules' && suggestion.behavior === 'allow') {
       const rule = suggestion.rules?.[0]

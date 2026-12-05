@@ -1,7 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   ACTIVITY_FILE,
   liveTasks,
@@ -10,9 +9,9 @@ import {
   recordActivity,
 } from '../src/tasks/activity.js'
 import type { TaskActivity } from '../src/tasks/types.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-activity-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-activity-')
 
 const NOW = Date.parse('2026-10-15T12:00:00Z')
 const ago = (ms: number) => new Date(NOW - ms).toISOString()

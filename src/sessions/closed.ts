@@ -16,7 +16,7 @@ const KEPT_MS = 3 * DAY
  * A log written this soon after it closed is still closed: a run that ends
  * writes its last lines as it quits
  */
-export const CLOSED_GRACE_MS = 15_000
+const CLOSED_GRACE_MS = 15_000
 
 interface ClosedFile {
   version: 1

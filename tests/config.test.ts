@@ -1,12 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { checkConfig, loadConfig } from '../src/config.js'
 import { defaultHome } from '../src/settings/home.js'
+import { tempDir } from './helpers/temp.js'
 
-const dir = mkdtempSync(path.join(tmpdir(), 'pacenote-ws-'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+const dir = tempDir('pacenote-ws-')
 
 const env = {
   SLACK_BOT_TOKEN: 'xoxb-1',

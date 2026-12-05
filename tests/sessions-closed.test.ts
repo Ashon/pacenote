@@ -1,16 +1,15 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   CLOSED_FILE,
   closedStill,
   closeSession,
   readClosed,
 } from '../src/sessions/closed.js'
+import { tempDir } from './helpers/temp.js'
 
-const dataDir = mkdtempSync(path.join(tmpdir(), 'pacenote-closed-'))
-afterAll(() => rmSync(dataDir, { recursive: true, force: true }))
+const dataDir = tempDir('pacenote-closed-')
 
 describe('the sessions you closed', () => {
   it('keeps each by its id, the ones closed days ago let go', () => {

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { HistoryReader } from '../src/history/reader.js'
 import { HistoryStore } from '../src/history/recorder.js'
 import { keepSpent, readSpent, turnSpend } from '../src/history/spent.js'
@@ -23,6 +23,7 @@ import type { CollectionRecord } from '../src/tasks/types.js'
 import { keepWritten, readWritten } from '../src/you/recap.js'
 import { keepRecapSpend, readRecapSpend } from '../src/you/spent.js'
 import { usageFrom } from '../apps/desktop/src/recap-writer.js'
+import { tempDir } from './helpers/temp.js'
 
 const AT = '2026-10-11T05:00:00.000Z'
 
@@ -112,8 +113,7 @@ describe('token usage', () => {
 })
 
 describe('token stats', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'pacenote-tokens-'))
-  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDir('pacenote-tokens-')
   const now = new Date(2026, 9, 11, 18)
   const collection = (
     startedAt: Date,

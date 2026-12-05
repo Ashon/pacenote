@@ -1,14 +1,6 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readlinkSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { RunEvent } from '../src/history/types.js'
 import { claudeAdapter } from '../src/reasoners/claude.js'
 import { CliReasoner, createReasoner } from '../src/reasoners/cli.js'
@@ -18,6 +10,7 @@ import { HostSandbox } from '../src/sandbox/host.js'
 import { VmSandbox } from '../src/sandbox/vm.js'
 import { ProcessExitError, type RunResult } from '../src/sandbox/process.js'
 import type { Sandbox, SandboxRun } from '../src/sandbox/runtime.js'
+import { tempDir } from './helpers/temp.js'
 
 const vm = new VmSandbox({
   bin: '/bin/pacenote-vm',
@@ -29,8 +22,7 @@ const vm = new VmSandbox({
 })
 const host = new HostSandbox()
 
-const dir = mkdtempSync(path.join(tmpdir(), 'pacenote-adapters-'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+const dir = tempDir('pacenote-adapters-')
 const image = path.join(dir, 'shot.png')
 writeFileSync(image, 'png')
 

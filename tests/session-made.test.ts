@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
-import { readSessionTalk } from '../apps/desktop/src/handoff.js'
+import { describe, expect, it } from 'vitest'
+import { readSessionTalk } from '../apps/desktop/src/session-log.js'
 import { MadeReader } from '../src/sessions/made.js'
+import { tempDir } from './helpers/temp.js'
 
 /**
  * What a session made, as its page shows it (A1, A2): read from logs shaped
@@ -11,8 +11,7 @@ import { MadeReader } from '../src/sessions/made.js'
  * the Artifact tool and the Claude Docs connector give them.
  */
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-made-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-made-')
 
 const BOARD = 'https://claude.ai/artifact/SCpW1bK961hvQpa5yAWgST'
 const DESIGN = 'https://claude.ai/artifact/QKN21svewxgyPb6SYRqWnd'

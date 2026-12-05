@@ -1,7 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Processes } from '../apps/desktop/src/open-sessions.js'
 import {
   CodexTitles,
@@ -12,9 +11,9 @@ import {
   parseProcesses,
   runsIn,
 } from '../apps/desktop/src/open-sessions.js'
+import { tempDir } from './helpers/temp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-open-sessions-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-open-sessions-')
 
 describe('parseAgents: claude agents --json', () => {
   it('reads what it needs and drops entries with no id or no pid', () => {

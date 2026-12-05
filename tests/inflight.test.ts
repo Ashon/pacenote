@@ -1,7 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   InflightStore,
   MAX_ATTEMPTS,
@@ -9,9 +8,9 @@ import {
   resumeDecision,
   type InflightEntry,
 } from '../src/mention/inflight.js'
+import { tempDir } from './helpers/temp.js'
 
-const dir = mkdtempSync(path.join(tmpdir(), 'inflight-'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+const dir = tempDir('inflight-')
 
 const entry = (
   key: string,

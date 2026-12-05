@@ -51,7 +51,7 @@ export const readBundles = (dataDir: string): BundleRecords =>
   readBundlesFile(dataDir).bundles
 
 /** Changes the file, written only when the change changed something */
-export function changeBundles<T = void>(
+function changeBundles<T = void>(
   dataDir: string,
   change: (file: BundlesFile) => T
 ): T {

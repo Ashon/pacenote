@@ -3,7 +3,7 @@ import { CLI_NAMES } from '@src/tasks/own-ai'
 import { cn } from '@/lib/utils'
 import { PacenoteMark } from './logo'
 import { PaceSpinner } from './pace-spinner'
-import { hasMark, ToolMark } from './tool-mark'
+import { hasMark, ToolMark } from './sessions/tool-mark'
 
 /**
  * Pace's mark where Pace does the work, with a small circle at its foot for

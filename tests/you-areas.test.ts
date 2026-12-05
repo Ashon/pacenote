@@ -1,10 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { setLocale } from '../src/i18n/locale.js'
 import { registerTaskTools } from '../src/tasks/mcp.js'
 import type { TaskView } from '../src/tasks/types.js'
@@ -25,9 +23,10 @@ import {
 import { sessionMarks, type SessionMark } from '../src/you/sessions.js'
 import { countYou, readYou, YOU_FILE } from '../src/you/store.js'
 import type { YouFile } from '../src/you/types.js'
+import { tempDir } from './helpers/temp.js'
+import { connectClient } from './helpers/mcp.js'
 
-const root = mkdtempSync(path.join(tmpdir(), 'pacenote-you-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+const root = tempDir('pacenote-you-')
 
 const DAY = 86_400_000
 const NOW = Date.parse('2026-10-16T12:00:00Z')
@@ -389,9 +388,7 @@ describe('my_work', () => {
     })
     const server = new McpServer({ name: 'pacenote', version: 'test' })
     registerTaskTools(server, { dataDir: data, settings: () => settings })
-    const client = new Client({ name: 'claude-code', version: '1' })
-    const [a, b] = InMemoryTransport.createLinkedPair()
-    await Promise.all([server.connect(a), client.connect(b)])
+    const client = await connectClient(server)
     const result = await client.callTool({ name: 'my_work', arguments: {} })
     const body = JSON.parse(
       (result.content as { text: string }[])[0]!.text

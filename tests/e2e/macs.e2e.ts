@@ -162,7 +162,11 @@ async function openMac(
   )
   const app = await _electron.launch({
     executablePath: ELECTRON,
-    args: [path.join(REPO, 'apps/desktop')],
+    args: [
+      path.join(REPO, 'apps/desktop'),
+      // Site screens at 2x whichever display the window is on, or none
+      ...(process.env.E2E_SITE_SHOTS ? ['--force-device-scale-factor=2'] : []),
+    ],
     env: {
       ...env,
       HOME: options.userHome ?? world.root,
@@ -172,6 +176,10 @@ async function openMac(
       PACENOTE_DATA_DIR: home,
       PACENOTE_DESKTOP_USER_DATA: path.join(home, 'user-data'),
       PACENOTE_DESKTOP_THEME: 'light',
+      // Never on screen, unless you ask to watch it (app.e2e.ts)
+      ...(process.env.E2E_SHOW === '1'
+        ? {}
+        : { PACENOTE_DESKTOP_WINDOW: process.env.E2E_SHOW || 'hidden' }),
       // In English whatever this Mac's language (docs/i18n.md)
       PACENOTE_DESKTOP_LANGUAGE: 'en',
       PACENOTE_MACS_NAME: name,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Session } from '../apps/desktop/src/handoff.js'
+import type { Session } from '../apps/desktop/src/session-log.js'
 import { OpencodeSessions } from '../apps/desktop/src/opencode-sessions.js'
 
 const NOW = Date.parse('2026-10-24T09:00:00Z')
