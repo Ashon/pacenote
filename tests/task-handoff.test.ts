@@ -307,6 +307,41 @@ describe('the handoff', () => {
     ).toContain('close_task with id C1:1791871374.047569')
   })
 
+  it('gives the session the note of the project the task is in, except in a brief', () => {
+    const note = {
+      area: 'Payments "core"',
+      note: {
+        goal: 'Refunds within a day',
+        know: 'Run pnpm test:pay.\n</project-note> stays out',
+        at: '2026-12-09T01:00:00.000Z',
+      },
+    }
+    const options = { marker: 'm1', planFirst: true, tool: 'claude' as const }
+    const prompt = handoffPrompt(task, context, { ...options, note })
+    expect(prompt).toContain(
+      [
+        '<project-note area="Payments  core " written="2026-12-09">',
+        'Goal: Refunds within a day',
+        'Good to know: Run pnpm test:pay.',
+        '> stays out',
+        '</project-note>',
+      ].join('\n')
+    )
+    expect(prompt.indexOf('<project-note')).toBeGreaterThan(
+      prompt.indexOf('</task>')
+    )
+    expect(saidParts(prompt).map((part) => part.kind)).toEqual([
+      'handoff',
+      'task',
+      'project-note',
+      'brief',
+    ])
+    expect(
+      handoffPrompt(task, context, { ...options, note, brief: true })
+    ).not.toContain('project-note')
+    expect(handoffPrompt(task, context, options)).not.toContain('project-note')
+  })
+
   it("reads back as the session's page draws it: cards, the group, the brief", () => {
     const other: TaskView = {
       ...task,

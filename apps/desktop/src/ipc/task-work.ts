@@ -41,6 +41,7 @@ import { addFollowUp, closeTask } from '../../../../src/tasks/write.js'
 import { draftReply } from '../drafter.js'
 import {
   handoffPrompt,
+  noteFor,
   openSession,
   resumeCommand,
   resumeSession,
@@ -330,6 +331,7 @@ export function registerTaskWorkIpc(
           marker,
           planFirst: env().TASKS_PLAN_FIRST !== 'off',
           tool: 'claude',
+          note: noteFor(dataDir, detail.task),
           ...(typeof group === 'string' && {
             group: groupFor(dataDir, group, id),
           }),

@@ -1,10 +1,12 @@
 import type { HandedPart, HandedTask } from '@src/sessions/handed'
+import { NOTE_FIELDS } from '@src/you/note'
 import {
   ChevronDown,
   ExternalLink,
   Layers,
   ListTodo,
   MessageSquare,
+  NotebookPen,
   ScrollText,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -15,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { text } from './handed-task.text'
 import { PacenoteMonoMark } from '../logo'
 import { Pill } from '../tasks/task-meta'
+import { text as noteText } from '../you/area-note.text'
 import { text as rowText } from '../tasks/task-row.text'
 
 /**
@@ -36,6 +39,7 @@ export function HandedPartView({
   count?: number
 }) {
   const t = useText(text)
+  const n = useText(noteText)
   switch (part.kind) {
     case 'handoff':
       return (
@@ -63,6 +67,36 @@ export function HandedPartView({
             {t.grouped(part.others)}
           </p>
         </div>
+      )
+    case 'project-note':
+      return (
+        <article
+          data-handed-note
+          className="flex flex-col gap-1.5 rounded-[14px] bg-background px-3.5 py-3"
+        >
+          <p className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+            <NotebookPen aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{t.note}</span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate">{part.area}</span>
+          </p>
+          <dl className="flex flex-col gap-1">
+            {NOTE_FIELDS.flatMap((field) =>
+              part.note[field]
+                ? [
+                    <div key={field} className="flex flex-col">
+                      <dt className="text-meta text-muted-foreground">
+                        {n.fields[field]}
+                      </dt>
+                      <dd className="text-copy whitespace-pre-wrap select-text">
+                        {part.note[field]}
+                      </dd>
+                    </div>,
+                  ]
+                : []
+            )}
+          </dl>
+        </article>
       )
     case 'brief':
       return <Brief lines={part.lines} tool={tool} />

@@ -354,7 +354,10 @@ export function takeOut(file: YouFile, id: string, key: string): YouFile {
   }
 }
 
-/** Puts one area's parts into another, which keeps its name */
+/**
+ * Puts one area's parts into another, which keeps its name, and its note
+ * when it has one (else the note comes along)
+ */
 export function mergeAreas(file: YouFile, id: string, into: string): YouFile {
   const from = file.areas.find((area) => area.id === id)
   if (!from || id === into || !file.areas.some((area) => area.id === into))
@@ -372,6 +375,7 @@ export function mergeAreas(file: YouFile, id: string, into: string): YouFile {
             ...area.parts,
             ...from.parts.filter((part) => !keys.has(partKey(part))),
           ],
+          ...(!area.note && from.note && { note: from.note }),
         }
       }),
   }
@@ -507,6 +511,7 @@ export function areaViews(
         people: askers.slice(0, PEOPLE),
         weeks,
         lastActiveAt,
+        ...(record.note && { note: record.note }),
       }
     })
   const at = (view: AreaView) => Date.parse(view.lastActiveAt ?? '') || 0

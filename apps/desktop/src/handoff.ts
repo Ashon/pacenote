@@ -27,6 +27,9 @@ import { text } from './handoff.text.js'
 import type { Session } from './session-log.js'
 import { DAY } from '../../../src/time.js'
 import { CLI_NAMES } from '../../../src/tasks/own-ai.js'
+import { NOTE_INTRO, noteLines, taskNote } from '../../../src/you/note.js'
+import { readYou } from '../../../src/you/store.js'
+import type { AreaNote } from '../../../src/you/types.js'
 
 /**
  * Continuing a task where its work happens: Claude Code or Codex opened in a
@@ -82,6 +85,8 @@ export function handoffPrompt(
      * the order to do them
      */
     group?: { title: string; summary?: string; others: TaskView[] }
+    /** The note of the project the task is in (noteFor), left out of a brief */
+    note?: { area: string; note: AreaNote }
   }
 ): string {
   const earlier = options.brief
@@ -131,6 +136,7 @@ export function handoffPrompt(
       ? `What came before it is left out here: call Pacenote's task_context with id ${task.id} before you start.`
       : undefined,
     ...groupLines(options.group),
+    ...(options.brief ? [] : projectNoteLines(options.note)),
     '',
     options.planFirst
       ? 'Start by summing up the task and your plan, then wait for the user before you change anything.'
@@ -142,6 +148,28 @@ export function handoffPrompt(
     `Talk to the user in ${LANGUAGE_FOR_AI[options.locale ?? getLocale()]}, the language they read Pacenote in.`,
   ]
   return redactSecrets(lines.filter((line) => line !== undefined).join('\n'))
+}
+
+/** The note of the area a task is in, for its session's first prompt */
+export const noteFor = (dataDir: string, task: TaskView) =>
+  taskNote(readYou(dataDir).areas, task)
+
+/** The project note's part of the first prompt, in a tag of its own */
+function projectNoteLines(
+  given: Parameters<typeof handoffPrompt>[2]['note']
+): string[] {
+  if (!given) return []
+  const lines = noteLines(given.note).map((line) =>
+    line.replace(/<\/?project-note/gi, '')
+  )
+  if (lines.length === 0) return []
+  return [
+    '',
+    NOTE_INTRO,
+    `<project-note area="${given.area.replace(/["<>\n]/g, ' ')}" written="${given.note.at.slice(0, 10)}">`,
+    ...lines,
+    '</project-note>',
+  ]
 }
 
 /** A group's part of the first prompt: what it is, and its other tasks */
@@ -355,6 +383,7 @@ export async function startSession(
       marker: id,
       planFirst: options.planFirst(),
       tool,
+      note: noteFor(options.dataDir, task),
     }),
     { mode: 0o600 }
   )
@@ -439,6 +468,7 @@ async function startInApp(
       planFirst: options.planFirst(),
       tool,
       brief,
+      note: noteFor(options.dataDir, task),
     })
   const whole = prompt(false)
   await (options.openLink ?? openLink)(

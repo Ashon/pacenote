@@ -1,4 +1,4 @@
-import type { AreaRole, AreaView, YouView } from '@src/you/types'
+import type { AreaNoteDraft, AreaRole, AreaView, YouView } from '@src/you/types'
 import { localized } from '@src/i18n/locale'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -42,6 +42,15 @@ export function useFixYou() {
     takeOut: (id: string, part: string) => after(bridge?.takeOut(id, part)),
     merge: (id: string, into: string) => after(bridge?.merge(id, into)),
     leave: (id: string, left: boolean) => after(bridge?.leave(id, left)),
+    /** undefined on a device whose app cannot keep notes yet */
+    note: bridge?.note
+      ? async (id: string, note: AreaNoteDraft) => {
+          const view = await bridge.note(id, note)
+          // Not kept: too long, or the area is gone
+          if (!view) throw new Error('The note was not kept')
+          await after(Promise.resolve(view))
+        }
+      : undefined,
   }
 }
 

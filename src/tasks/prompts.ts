@@ -1,5 +1,7 @@
 import { LANGUAGE_FOR_AI, type Locale } from '../i18n/locale.js'
 import type { TaskToolsOptions } from './mcp.js'
+import { repoNote } from '../you/note.js'
+import { readYou } from '../you/store.js'
 import { tasksView } from './store.js'
 import type { TaskView } from './types.js'
 
@@ -60,6 +62,15 @@ const SUMMARY_CHARS = 200
  * and the open tasks of the repository it runs in, so the session knows that
  * the work it is asked for may be one of them. Empty while tasks are off.
  */
+/** The name of the area a repository is in, when it has a note */
+function hasNote(dataDir: string, repo: string): string | undefined {
+  try {
+    return repoNote(readYou(dataDir).areas, repo)?.area
+  } catch {
+    return undefined
+  }
+}
+
 export function taskInstructions(options: TaskToolsOptions): string {
   let open: TaskView[]
   try {
@@ -84,6 +95,12 @@ export function taskInstructions(options: TaskToolsOptions): string {
     'When work is left after it, or the user asks you to keep something to do later, add it with add_followup (after: the task it carries on from). Not for work you are about to do now.',
     'my_work tells where the user contributes: their areas, how they contribute to each, what is open there and what they did lately; my_recap, what they did in a day, a week or a month. Read them when that helps you plan their work or write it up.',
   ]
+  const noted = options.repo && hasNote(options.dataDir, options.repo)
+  lines.push(
+    noted
+      ? `The user keeps a note on the project this folder is in (${noted}): where it stands and what is good to know. Call project_note before you start work here, unless your first message already has it.`
+      : 'project_note gives the note the user keeps on a project (an area of my_work), when they keep one.'
+  )
   if (here.length > 0) {
     lines.push(`This folder is ${options.repo}. Its open tasks:`)
     for (const task of here.slice(0, NAMED)) {

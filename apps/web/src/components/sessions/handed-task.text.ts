@@ -15,6 +15,7 @@ const en = {
   openSlack: 'Open in Slack',
   openMessage: 'Open its message',
   group: 'Group',
+  note: 'Project note',
   grouped: (others: number) =>
     others === 1
       ? 'With the task below, as one piece of work'
@@ -35,6 +36,7 @@ const ko: typeof en = {
   openSlack: 'Slack에서 열기',
   openMessage: '메시지 열기',
   group: '묶음',
+  note: '프로젝트 노트',
   grouped: (others) => `아래 할 일 ${others}개와 한 가지 일로 묶었어요`,
   brief: (tool) => `Pacenote가 ${tool}에게 부탁한 것`,
 }

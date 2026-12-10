@@ -68,6 +68,7 @@ export const DEVICE_CHANGES = {
   'you.takeOut': 'pacenote:you:take-out',
   'you.merge': 'pacenote:you:merge',
   'you.leave': 'pacenote:you:leave',
+  'you.note': 'pacenote:you:note',
   // Todo's New task: on the Mac, as added on the device (argsFromDevice)
   'tasks.add': 'pacenote:tasks:add',
   // What the device wrote before it paired: new tasks only

@@ -60,7 +60,7 @@ import type {
   WorkTool,
 } from './tasks/types.js'
 import type { TasksLive } from './tasks/types.js'
-import type { TaskArea, YouView } from './you/types.js'
+import type { AreaNoteDraft, TaskArea, YouView } from './you/types.js'
 import type { RecapPeriod, RecapView } from './you/types.js'
 import type { SessionMessage } from './sessions/images.js'
 import type {
@@ -432,6 +432,8 @@ export interface DesktopBridge {
     merge(id: string, into: string): Promise<YouView | null>
     /** Not yours anymore, or yours again */
     leave(id: string, left: boolean): Promise<YouView | null>
+    /** Keeps an area's note as written; an empty one clears it */
+    note(id: string, note: AreaNoteDraft): Promise<YouView | null>
   }
   /**
    * Sessions (src/sessions): the Claude Code and Codex sessions on this Mac,

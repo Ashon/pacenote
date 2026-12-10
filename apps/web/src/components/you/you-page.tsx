@@ -1,5 +1,5 @@
 import { CLI_NAMES } from '@src/tasks/own-ai'
-import type { AreaView } from '@src/you/types'
+import type { AreaNoteDraft, AreaView } from '@src/you/types'
 import { ChevronRight, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type * as React from 'react'
@@ -36,6 +36,7 @@ import {
 } from '@/lib/you'
 import { taskHash } from '@/lib/tasks'
 import { Page } from '../page'
+import { AreaNoteCard } from './area-note'
 import { text } from './you-page.text'
 
 /**
@@ -99,6 +100,7 @@ export function YouPage({ openId }: { openId?: string }) {
         setLeft({ id: area.id, name: area.name })
         if (area.id === openId) go('#/you')
       }}
+      onNote={fix.note && ((note) => fix.note!(area.id, note))}
     />
   )
 
@@ -228,6 +230,7 @@ function AreaRow({
   onTakeOut,
   onMerge,
   onLeave,
+  onNote,
 }: {
   area: AreaView
   /** The other areas, to merge it into */
@@ -238,6 +241,8 @@ function AreaRow({
   onTakeOut: (part: string) => void
   onMerge: (into: string) => void
   onLeave: () => void
+  /** Keeps its note; missing where notes cannot be kept */
+  onNote?: (note: AreaNoteDraft) => Promise<void>
 }) {
   const t = useText(text)
   const [renaming, setRenaming] = useState(false)
@@ -357,6 +362,7 @@ function AreaRow({
         </div>
         <CollapsibleContent>
           <div className="flex flex-col gap-2 pt-2.5 pl-6">
+            <AreaNoteCard area={area.name} note={area.note} onSave={onNote} />
             <div className="flex flex-col gap-0.5 rounded-xl bg-well px-3.5 py-3">
               {merging && (
                 <Line label={t.mergeInto}>

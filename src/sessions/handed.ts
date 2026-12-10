@@ -1,7 +1,11 @@
+import { NOTE_INTRO, noteOfLines } from '../you/note.js'
+import type { AreaNoteDraft } from '../you/types.js'
+
 /**
  * The first message Pacenote writes when it hands a task to a session
  * (handoffPrompt, apps/desktop/src/handoff.ts): a line saying so, the task in
- * a <task> tag, the group it is in, and what Pacenote asks of the AI. The AI
+ * a <task> tag, the group it is in, the note of its project, and what
+ * Pacenote asks of the AI. The AI
  * reads those as they are; a session's page reads them back here as parts it
  * draws as a card each, with what you wrote yourself as text. Pure, so it is
  * tested without a session.
@@ -38,6 +42,13 @@ export type HandedPart =
   | { kind: 'task'; task: HandedTask }
   /** The group the tasks after it are in, with how many there are */
   | { kind: 'group'; title: string; others: number; summary?: string }
+  /** The note you keep on the project the task is in */
+  | {
+      kind: 'project-note'
+      area: string
+      written?: string
+      note: AreaNoteDraft
+    }
   /** What Pacenote asks of the AI: how to start, close the task, talk */
   | { kind: 'brief'; lines: string[] }
   /** What you wrote */
@@ -66,7 +77,9 @@ const BRIEF = [
   'Talk to the user in ',
 ]
 
-const TASK = /<task id="([^"]*)"([^>]*)>([\s\S]*?)(?:<\/task>|$)/g
+/** A task's tag, or the project note's, each with what is in it */
+const TAGS =
+  /<task id="([^"]*)"([^>]*)>([\s\S]*?)(?:<\/task>|$)|<project-note area="([^"]*)"([^>]*)>([\s\S]*?)(?:<\/project-note>|$)/g
 
 /** Whether a turn is a task Pacenote handed over */
 export function isHanded(text: string): boolean {
@@ -163,7 +176,10 @@ export function handedParts(text: string): HandedPart[] {
         flush()
         if (!parts.some((part) => part.kind === 'handoff'))
           parts.push({ kind: 'handoff' })
-      } else if (plain === FROM_SLACK && last?.kind === 'handoff') {
+      } else if (
+        (plain === FROM_SLACK && last?.kind === 'handoff') ||
+        plain === NOTE_INTRO
+      ) {
         // Said to the AI, as the card says it by being one
       } else if (group) {
         flush()
@@ -186,12 +202,23 @@ export function handedParts(text: string): HandedPart[] {
     }
   }
   let from = 0
-  for (const match of text.matchAll(TASK)) {
+  for (const match of text.matchAll(TAGS)) {
     lines(text.slice(from, match.index))
     flush()
     from = match.index + match[0].length
-    const [, id = '', attributes = '', body = ''] = match
-    parts.push({ kind: 'task', task: taskOf(id, attributes, body) })
+    const [, id = '', attributes = '', body = '', area, noted = '', note = ''] =
+      match
+    if (area === undefined)
+      parts.push({ kind: 'task', task: taskOf(id, attributes, body) })
+    else {
+      const written = /\bwritten="(\d{4}-\d{2}-\d{2})"/.exec(noted)?.[1]
+      parts.push({
+        kind: 'project-note',
+        area,
+        ...(written && { written }),
+        note: noteOfLines(note),
+      })
+    }
   }
   lines(text.slice(from))
   flush()

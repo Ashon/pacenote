@@ -254,7 +254,8 @@ export function mergeLatest<T extends { at: string }>(
 
 /**
  * Your areas from two Macs: each area by id, with the parts either Mac
- * found, what you took out on either, the name you gave it, and leaving it.
+ * found, what you took out on either, the name you gave it, leaving it, and
+ * its note as written last.
  * Who you are on GitHub and in git stays with each Mac.
  */
 export function mergeYou(local: YouFile, remote: YouFile): YouFile {
@@ -285,6 +286,11 @@ export function mergeYou(local: YouFile, remote: YouFile): YouFile {
       ])
     )
     const left = later(seen.left, area.left)
+    // The note written last, whole: its fields are read together
+    const note =
+      seen.note && area.note
+        ? newerFirst(seen.note, area.note, (each) => Date.parse(each.at))[0]
+        : (seen.note ?? area.note)
     byId.set(area.id, {
       id: area.id,
       name: named.name,
@@ -298,6 +304,7 @@ export function mergeYou(local: YouFile, remote: YouFile): YouFile {
           ? seen.createdAt
           : area.createdAt,
       ...(left ? { left } : {}),
+      ...(note ? { note } : {}),
     })
   }
   const confirmedAt = later(local.confirmedAt, remote.confirmedAt)

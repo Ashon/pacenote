@@ -33,7 +33,18 @@ export interface AreaRecord {
   createdAt: string
   /** When you said it is not yours anymore: hidden, its parts stay with it */
   left?: string
+  /** What you keep about it for a new session to start with (note.ts) */
+  note?: AreaNote
 }
+
+/** Where a project stands, and what is good to know about it */
+export type NoteField = 'goal' | 'doing' | 'stuck' | 'next' | 'know'
+
+/** A note as you write it */
+export type AreaNoteDraft = Partial<Record<NoteField, string>>
+
+/** An area's note: each field as you wrote it, and when you last did */
+export type AreaNote = AreaNoteDraft & { at: string }
 
 export interface YouFile {
   version: 1
@@ -76,6 +87,7 @@ export interface AreaView {
   /** Its tasks and sessions each week, the last 8 weeks, this week last */
   weeks: number[]
   lastActiveAt?: string
+  note?: AreaNote
 }
 
 /** You, as the You screen shows you */
