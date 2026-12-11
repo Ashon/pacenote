@@ -73,6 +73,18 @@ first. Open the group to see it, with **Undo**. **Continue here** on the group s
 tasks, and **Done all** closes them together with one note of what you did. Each task keeps its own row, and its own
 reply to draft. Turn it off in Settings > Todo > **Group similar tasks**.
 
+## Sort out with Pace, and plans across projects
+
+**Sort out with Pace** above the list starts a conversation with Pace about your open tasks and projects. Pace only
+reads: what it suggests comes as a card, **Pace suggests**, and nothing changes until you apply a line.
+
+Work that crosses projects can be a plan: a group whose tasks are steps in order, each in its own project. Pace suggests
+one on its card, and applying it makes the group a plan. Open the group to see each step done, next or waiting; **Prepare session** opens the
+next step's session in its project, starting with how the steps before it ended. With **Start the next step when I wrap
+one up** on, wrapping up a step starts the next one, unless another session works in its project.
+
+Each project also keeps a note on Areas, which its new sessions start from and Pace keeps up to date as you wrap up.
+
 Open tasks fade after 7 days and drop after 14.
 
 ## More
