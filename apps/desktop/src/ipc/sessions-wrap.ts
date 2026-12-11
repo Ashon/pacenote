@@ -29,7 +29,9 @@ export function registerSessionWrapIpc(
   ipc: Ipc,
   { dataDir, log }: Desktop,
   { sessions }: SessionsDeps,
-  rows: SessionRows
+  rows: SessionRows,
+  /** A plan's next step, started by itself when its switch is on (N9) */
+  chain: (taskId: string) => void = () => {}
 ): void {
   /**
    * Closes it: its run here ends, and it moves to Ended until it writes to
@@ -127,6 +129,8 @@ export function registerSessionWrapIpc(
       // Pace keeps the project's note with what the draft said changed
       const noted = keepNote(dataDir, task, noteChangeOf(note))
       if (close !== false) closeHere(row.id)
+      // After it closed, so it is no longer the one writing in its folder
+      chain(task.id)
       log.info(
         `Wrapped up ${task.id} from its ${row.tool} session${kept ? `, ${kept} left kept as tasks` : ''}${noted ? `, its project's note changed (${noted.changed.join(', ')})` : ''}`
       )

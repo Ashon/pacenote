@@ -40,6 +40,7 @@ export const PACE_TOOLS = [
   'my_recap',
   'task_context',
   'project_note',
+  'project_sessions',
   'propose_sorting',
 ] as const
 
@@ -114,6 +115,11 @@ export function paceFirstMessage(
       'they want. Do not repeat the card in words; say in a line or two why.',
     '- Order is advice: say what comes first and why (due dates, who waits, ' +
       'each project’s Next and Stuck).',
+    '- When work has to go across projects in an order (a change in one ' +
+      'that another needs), suggest a plan in propose_sorting: its tasks as ' +
+      'steps in order, each after the steps it waits for. The user starts ' +
+      'a session for each step in its project; you do not start them. ' +
+      'project_sessions tells which sessions are open in each project.',
     '- Groups may cross projects. Name a task by its title, never its id.',
     '- Keep it short. Ask when you are unsure what the user wants.',
     `- Write ${inUserLanguage(locale)}.`,
@@ -143,9 +149,18 @@ export interface PaceCloseLine {
   why?: string
 }
 
+/** Work across projects as steps in order (board V5) */
+export interface PacePlanLine {
+  title: string
+  /** In order: a task each, after the steps it waits for (by task id) */
+  steps: { task: string; after?: string[]; why?: string }[]
+  why?: string
+}
+
 export interface PaceSorting {
   groups: PaceGroupLine[]
   close: PaceCloseLine[]
+  plan?: PacePlanLine
 }
 
 /** A group of this many tasks at most */
@@ -176,7 +191,7 @@ const ids = (value: unknown) =>
  */
 export function sortingOf(input: unknown): PaceSorting | undefined {
   if (!input || typeof input !== 'object') return undefined
-  const { groups, close } = input as Record<string, unknown>
+  const { groups, close, plan } = input as Record<string, unknown>
   const sorting: PaceSorting = {
     groups: (Array.isArray(groups) ? groups : [])
       .flatMap((line: unknown): PaceGroupLine[] => {
@@ -207,7 +222,35 @@ export function sortingOf(input: unknown): PaceSorting | undefined {
       })
       .slice(0, SORTING_LINES),
   }
-  return sorting.groups.length || sorting.close.length ? sorting : undefined
+  const planned = planOf(plan)
+  if (planned) sorting.plan = planned
+  return sorting.groups.length || sorting.close.length || sorting.plan
+    ? sorting
+    : undefined
+}
+
+/** A plan line, with two steps or more; each waits only for steps before it */
+function planOf(value: unknown): PacePlanLine | undefined {
+  const plan = (value ?? undefined) as Record<string, unknown> | undefined
+  const title = text(plan?.title, TITLE_CHARS)
+  if (!title || !Array.isArray(plan?.steps)) return undefined
+  const seen: string[] = []
+  const steps = plan.steps
+    .flatMap((raw: unknown): PacePlanLine['steps'] => {
+      const step = (raw ?? {}) as Record<string, unknown>
+      const task = text(step.task, 200)
+      if (!task || seen.includes(task)) return []
+      const after = Array.isArray(step.after)
+        ? ids(step.after).filter((id) => seen.includes(id))
+        : undefined
+      seen.push(task)
+      const why = text(step.why, WHY_CHARS)
+      return [{ task, ...(after && { after }), ...(why && { why }) }]
+    })
+    .slice(0, GROUP_TASKS)
+  if (steps.length < 2) return undefined
+  const why = text(plan.why, WHY_CHARS)
+  return { title, steps, ...(why && { why }) }
 }
 
 /** Whether a session step is Pace's suggestion, by its tool's name */

@@ -1,3 +1,4 @@
+import { cleanPlan, type BundlePlan } from './plan.js'
 import type { TaskView } from './types.js'
 
 /**
@@ -57,6 +58,8 @@ export interface BundleRecord {
   out?: string[]
   /** Done all: what you did, once for all its tasks */
   wrapUp?: { text: string; at: string }
+  /** Its tasks as steps in order, across projects (src/tasks/plan.ts) */
+  plan?: BundlePlan
 }
 
 export type BundleRecords = Record<string, BundleRecord>
@@ -132,6 +135,7 @@ export function cleanBundles(value: unknown): BundleRecords {
       Record<string, unknown> | undefined
     const wrapText = text(wrap?.text, 2000)
     const out = ids(record.out)
+    const plan = cleanPlan(record.plan, tasks)
     records[id] = {
       state: record.state as BundleState,
       tasks,
@@ -148,6 +152,7 @@ export function cleanBundles(value: unknown): BundleRecords {
       ...(out.length > 0 && { out }),
       ...(wrapText &&
         isTime(wrap?.at) && { wrapUp: { text: wrapText, at: wrap.at } }),
+      ...(plan && { plan }),
     }
   }
   return records
@@ -172,6 +177,8 @@ export interface TaskBundle {
   /** You took the fill back */
   tookBack: boolean
   wrapUp?: { text: string; at: string }
+  /** Its steps across projects, when it is a plan (src/tasks/plan.ts) */
+  plan?: BundlePlan
   at: string
 }
 
@@ -291,7 +298,12 @@ export function bundlesOf(
     for (const task of members) claimed.add(task.id)
     groups.push({
       id,
-      tasks: orderTasks(members, record.fill?.order).map((task) => task.id),
+      // A plan's order is yours (or Pace's that you applied), before your
+      // AI's
+      tasks: orderTasks(
+        members,
+        record.plan?.steps.map((step) => step.task) ?? record.fill?.order
+      ).map((task) => task.id),
       ...(record.made && { made: record.made }),
       ...(record.name && { name: record.name }),
       ...(record.fill && { fill: record.fill }),
@@ -299,6 +311,7 @@ export function bundlesOf(
       canUndo: !!record.fill && !record.tookBack,
       tookBack: !!record.tookBack,
       ...(record.wrapUp && { wrapUp: record.wrapUp }),
+      ...(record.plan && { plan: record.plan }),
       at: record.at,
     })
   }

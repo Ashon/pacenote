@@ -229,7 +229,8 @@ export const itemKey = (item: TodoItem) =>
 /**
  * A tab's rows with its groups gathered: a group shows where the first of
  * its tasks in the tab would, with its tasks under it in its order, when two
- * or more of them are in the tab; one alone stays a row of its own
+ * or more of them are in the tab (a plan: one); one alone stays a row of its
+ * own
  */
 export function listItems(
   tasks: readonly TaskView[],
@@ -239,7 +240,8 @@ export function listItems(
   const groupOf = new Map<string, TaskBundle>()
   for (const group of groups) {
     const here = group.tasks.filter((id) => listed.has(id))
-    if (here.length < 2) continue
+    // A plan stays one row to its last step, as its steps go done
+    if (here.length < (group.plan ? 1 : 2)) continue
     for (const id of here) if (!groupOf.has(id)) groupOf.set(id, group)
   }
   const placed = new Set<string>()

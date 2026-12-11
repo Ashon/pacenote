@@ -7,7 +7,8 @@ import type { AreaNote, AreaRole } from '../you/types.js'
 import { z } from 'zod'
 import { outcomeOf, taskContext, threadOf } from './context.js'
 import { CLI_NAMES } from './own-ai.js'
-import { bundlesOf, groupAround, readBundles } from './bundles.js'
+import { bundlesOf, groupAround, planAround, readBundles } from './bundles.js'
+import { stepsOf } from './plan.js'
 import { isFillUpdate } from './filled.js'
 import type { TaskToolsOptions } from './mcp.js'
 import { respond, taskRef, type TaskTools } from './mcp-shared.js'
@@ -56,7 +57,11 @@ export function registerReadTools({
         const runs = options.runs?.(conversation, thread)
         const context = taskContext(view, all, work, runs ?? [], 'en')
         // The other tasks of its group, when you grouped it (bundles.ts)
-        const group = groupAround(all, readBundles(options.dataDir), view.id)
+        const records = readBundles(options.dataDir)
+        const group = groupAround(all, records, view.id)
+        // The plan it is a step of: each step's project, and how the steps
+        // before it ended (N14)
+        const planned = planAround(all, records, view.id)
         const noted = taskNote(readYou(options.dataDir).areas, view)
         const earlier = (
           tasks: ReturnType<typeof taskContext>['thread']['tasks']
@@ -124,6 +129,23 @@ export function registerReadTools({
                 status: t.status,
                 ...(t.id === view.id && { thisOne: true }),
               })),
+            },
+          }),
+          ...(planned && {
+            plan: {
+              title: planned.title,
+              steps: stepsOf(planned.plan, planned.members).map((step) => ({
+                step: step.number,
+                id: step.task.id,
+                title: step.task.title,
+                repo: step.task.repo,
+                state: step.state,
+                ...(step.after.length && { after: step.after }),
+                ...(step.why && { why: step.why }),
+                ...(step.line && { howItEnded: step.line }),
+                ...(step.task.id === view.id && { thisOne: true }),
+              })),
+              note: 'Each step is done in its own session in its project. Work on this step only.',
             },
           }),
           ...(noted && { projectNote: noteGiven(noted) }),

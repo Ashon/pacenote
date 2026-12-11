@@ -13,6 +13,7 @@ import {
   type BundleRecords,
   type BundlesFile,
 } from './bundle-view.js'
+import { planSteps, type PlanLast } from './plan.js'
 import type { TaskView } from './types.js'
 
 export * from './bundle-view.js'
@@ -317,6 +318,122 @@ export function wrapUpBundle(
       at,
     }
   })
+}
+
+/**
+ * Makes tasks a plan (board V5): grouped as one piece of work, its tasks as
+ * steps in the order given, each after the one before it unless it says
+ * which it waits for. Into the group the first of them is in, else a new
+ * one, named as the plan. Returns the group's id.
+ */
+export function planBundle(
+  dataDir: string,
+  plan: {
+    title: string
+    steps: { task: string; after?: string[]; why?: string }[]
+    by?: 'pace' | 'you'
+  },
+  now = new Date()
+): string | { refused: string } {
+  const steps = planSteps(plan.steps)
+  if (steps.length < 2) return { refused: 'A plan needs two steps.' }
+  const grouped = bundleTasks(
+    dataDir,
+    steps.map((step) => step.task),
+    { now }
+  )
+  if (typeof grouped !== 'string') return grouped
+  const at = now.toISOString()
+  const title = plan.title.trim().slice(0, 120)
+  changeBundles(dataDir, (file) => {
+    const record = file.bundles[grouped]
+    if (!record) return
+    file.bundles[grouped] = {
+      ...record,
+      ...(title && { name: title }),
+      plan: {
+        steps,
+        ...(record.plan?.chain && { chain: true }),
+        ...(plan.by && { by: plan.by }),
+        at,
+      },
+      at,
+    }
+  })
+  return grouped
+}
+
+/** Turns a plan's "start the next step by itself" on or off (N9) */
+export function setPlanChain(
+  dataDir: string,
+  bundleId: string,
+  on: boolean,
+  now = new Date()
+): boolean {
+  const at = now.toISOString()
+  return changeBundles(dataDir, (file) => {
+    const record = file.bundles[bundleId]
+    if (record?.state !== 'grouped' || !record.plan) return false
+    const plan = { ...record.plan, at }
+    if (on) plan.chain = true
+    else delete plan.chain
+    file.bundles[bundleId] = { ...record, plan, at }
+    return true
+  })
+}
+
+/**
+ * Keeps what happened to the steps a wrap-up let start, with the switch on:
+ * in place of what the wrap-up before it did
+ */
+export function notePlanLast(
+  dataDir: string,
+  bundleId: string,
+  last: Omit<PlanLast, 'at'>[],
+  now = new Date()
+): void {
+  const at = now.toISOString()
+  changeBundles(dataDir, (file) => {
+    const record = file.bundles[bundleId]
+    if (record?.state !== 'grouped' || !record.plan) return
+    file.bundles[bundleId] = {
+      ...record,
+      plan: { ...record.plan, last: last.map((each) => ({ ...each, at })) },
+      at,
+    }
+  })
+}
+
+/**
+ * The plan a task is a step of: its group's id, the plan, and its tasks
+ * there are; or none
+ */
+export function planAround(
+  tasks: readonly TaskView[],
+  records: BundleRecords,
+  taskId: string
+):
+  | {
+      id: string
+      title: string
+      plan: NonNullable<BundleRecord['plan']>
+      members: TaskView[]
+    }
+  | undefined {
+  const view = bundlesOf(tasks, records)
+  const group = bundleOf(view, taskId)
+  if (!group?.plan) return undefined
+  const byId = new Map(tasks.map((task) => [task.id, task]))
+  const members = group.tasks.flatMap((id) => {
+    const task = byId.get(id)
+    return task ? [task] : []
+  })
+  return {
+    id: group.id,
+    title: group.fill?.title ?? group.name ?? members[0]?.title ?? '',
+    plan: group.plan,
+    members,
+  }
 }
 
 /**

@@ -287,6 +287,17 @@ export interface DesktopBridge {
       taskIds: string[],
       into?: string
     ): Promise<{ id?: string; error?: string } | undefined>
+    /**
+     * Makes tasks a plan (board V5): grouped, as steps in order across
+     * projects, each after the steps it waits for (by task id; left out:
+     * the step before it). Optional: a Mac before plans has none.
+     */
+    plan?(
+      title: string,
+      steps: { task: string; after?: string[] }[]
+    ): Promise<{ id?: string; error?: string } | undefined>
+    /** A plan's switch: its next step starts by itself when you wrap one up */
+    planChain?(id: string, on: boolean): Promise<void>
     /** Your answer to your AI's suggestion: Group them, or Not one piece */
     answerBundle?(id: string, yes: boolean): Promise<void>
     /** Moves a task out of its group; a group left with one task ends */

@@ -28,6 +28,9 @@ import type { Session } from './session-log.js'
 import { DAY } from '../../../src/time.js'
 import { CLI_NAMES } from '../../../src/tasks/own-ai.js'
 import { NOTE_INTRO, noteLines, taskNote } from '../../../src/you/note.js'
+import { planAround, readBundles } from '../../../src/tasks/bundles.js'
+import { planGiven, type PlanGiven } from '../../../src/tasks/plan.js'
+import { allTaskViews } from '../../../src/tasks/store.js'
 import { readYou } from '../../../src/you/store.js'
 import type { AreaNote } from '../../../src/you/types.js'
 
@@ -87,6 +90,8 @@ export function handoffPrompt(
     group?: { title: string; summary?: string; others: TaskView[] }
     /** The note of the project the task is in (noteFor), left out of a brief */
     note?: { area: string; note: AreaNote }
+    /** The plan the task is a step of (src/tasks/plan.ts): this step alone */
+    plan?: PlanGiven
   }
 ): string {
   const earlier = options.brief
@@ -136,6 +141,7 @@ export function handoffPrompt(
       ? `What came before it is left out here: call Pacenote's task_context with id ${task.id} before you start.`
       : undefined,
     ...groupLines(options.group),
+    ...planLines(options.plan),
     ...(options.brief ? [] : projectNoteLines(options.note)),
     '',
     options.planFirst
@@ -154,6 +160,15 @@ export function handoffPrompt(
 export const noteFor = (dataDir: string, task: TaskView) =>
   taskNote(readYou(dataDir).areas, task)
 
+/** The plan a task is a step of, for its session's first prompt */
+export function planFor(dataDir: string, taskId: string) {
+  const tasks = allTaskViews(dataDir)
+  const planned = planAround(tasks, readBundles(dataDir), taskId)
+  return planned
+    ? planGiven(planned.title, planned.plan, planned.members, taskId)
+    : undefined
+}
+
 /** The project note's part of the first prompt, in a tag of its own */
 function projectNoteLines(
   given: Parameters<typeof handoffPrompt>[2]['note']
@@ -169,6 +184,32 @@ function projectNoteLines(
     `<project-note area="${given.area.replace(/["<>\n]/g, ' ')}" written="${given.note.at.slice(0, 10)}">`,
     ...lines,
     '</project-note>',
+  ]
+}
+
+/** The words for a step's state, as src/sessions/handed.ts reads them */
+export const STEP_WORDS = {
+  done: 'done',
+  now: 'can go now',
+  later: 'later',
+} as const
+
+/**
+ * A plan's part of the first prompt: which step this is, how the steps
+ * before it ended, and what comes after (N14)
+ */
+function planLines(plan: PlanGiven | undefined): string[] {
+  if (!plan) return []
+  const clean = (value: string) => value.replace(/["\n]/g, ' ')
+  return [
+    '',
+    `This task is step ${plan.step} of ${plan.steps.length} of the user's plan "${clean(plan.title)}" across projects. This session is for this step alone, in its project.`,
+    ...plan.steps
+      .filter((step) => step.number !== plan.step)
+      .map(
+        (step) =>
+          `Step ${step.number} (${step.repo ?? 'no repository'}, ${STEP_WORDS[step.state]}): ${clean(step.title)}${step.line ? ` | How it ended: ${step.line}` : ''}`
+      ),
   ]
 }
 
@@ -384,6 +425,7 @@ export async function startSession(
       planFirst: options.planFirst(),
       tool,
       note: noteFor(options.dataDir, task),
+      plan: planFor(options.dataDir, task.id),
     }),
     { mode: 0o600 }
   )
@@ -469,6 +511,7 @@ async function startInApp(
       tool,
       brief,
       note: noteFor(options.dataDir, task),
+      plan: planFor(options.dataDir, task.id),
     })
   const whole = prompt(false)
   await (options.openLink ?? openLink)(

@@ -397,5 +397,5 @@ function groupRows(rows: SessionRow[], input: SessionsInput): SessionGroup[] {
   )
 }
 
-const samePath = (a: string, b: string) =>
+export const samePath = (a: string, b: string) =>
   a.replace(/\/+$/, '') === b.replace(/\/+$/, '')

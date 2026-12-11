@@ -9,11 +9,12 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PaceBar } from '@/components/tasks/pace-bar'
+import { PlanLine, PlanSteps } from '@/components/tasks/plan-steps'
 import { LanguageProvider } from '@/lib/i18n'
 import { SortingCard } from './sorting-card'
 
-const task = (id: string, title: string, status = 'open') =>
-  ({ id, title, status }) as unknown as TaskView
+const task = (id: string, title: string, status = 'open', repo?: string) =>
+  ({ id, title, status, repo }) as unknown as TaskView
 
 const wrap = (node: React.ReactNode) =>
   render(
@@ -94,6 +95,122 @@ describe("Pace's suggestion card", () => {
     await waitFor(() =>
       expect(decide).toHaveBeenCalledWith('t4', { status: 'dismissed' })
     )
+  })
+})
+
+describe('a plan', () => {
+  it('shows Pace’s plan as steps and applies it as one line', async () => {
+    const plan = vi.fn(async () => ({ id: 'b-9' }))
+    window.pacenoteDesktop = {
+      language: {},
+      tasks: {
+        list: async () => ({
+          tasks: [
+            task('t1', 'Webhook v2', 'open', 'Ashon/payments'),
+            task('t2', 'Checkout uses v2', 'open', 'Ashon/checkout-web'),
+            task('t3', 'Runbook update', 'open', 'Ashon/runbooks'),
+          ],
+          bundles: { groups: [] },
+        }),
+        bundle: vi.fn(),
+        plan,
+      },
+    } as unknown as typeof window.pacenoteDesktop
+    const steps = [
+      { task: 't1' },
+      { task: 't2' },
+      { task: 't3', after: ['t1'] },
+    ]
+    wrap(
+      <SortingCard
+        sorting={{
+          groups: [],
+          close: [],
+          plan: { title: 'Webhook v2 everywhere', steps },
+        }}
+      />
+    )
+    expect(await screen.findByText('Plan · Webhook v2 everywhere')).toBeTruthy()
+    expect(screen.getByText('Webhook v2')).toBeTruthy()
+    expect(screen.getByText(/Ashon\/checkout-web · after 1/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 1 line' }))
+    await waitFor(() =>
+      expect(plan).toHaveBeenCalledWith('Webhook v2 everywhere', steps)
+    )
+  })
+
+  it('shows where each step stands, what Pace says, and the switch', () => {
+    window.pacenoteDesktop = {
+      language: {},
+      sessions: {},
+    } as unknown as typeof window.pacenoteDesktop
+    const members = [
+      {
+        ...task('t1', 'Webhook v2', 'done', 'Ashon/payments'),
+        wrapUp: { at: 'x', text: 'Live behind a flag' },
+      },
+      task('t2', 'Checkout uses v2', 'open', 'Ashon/checkout-web'),
+      task('t3', 'Runbook update', 'open', 'Ashon/runbooks'),
+    ] as TaskView[]
+    const group = {
+      id: 'b-9',
+      tasks: ['t1', 't2', 't3'],
+      stale: false,
+      canUndo: false,
+      tookBack: false,
+      at: '2026-12-11T00:00:00Z',
+      plan: {
+        steps: [
+          { task: 't1', after: [] },
+          { task: 't2', after: ['t1'] },
+          { task: 't3', after: ['t2'] },
+        ],
+        at: '2026-12-11T00:00:00Z',
+      },
+    }
+    const chain = vi.fn()
+    wrap(
+      <>
+        <PlanLine group={group} members={members} />
+        <PlanSteps group={group} members={members} onChain={chain} />
+      </>
+    )
+    expect(screen.getByText('Step 1 is done; step 2 can start.')).toBeTruthy()
+    expect(screen.getByText('Live behind a flag')).toBeTruthy()
+    expect(screen.getByText('Ashon/runbooks · Waits · after 2')).toBeTruthy()
+    const prepare = screen.getByRole('link', { name: /Prepare session/ })
+    expect(prepare.getAttribute('href')).toBe('#/sessions/new/t2')
+    fireEvent.click(
+      screen.getByRole('switch', {
+        name: 'Start the next step when I wrap one up',
+      })
+    )
+    expect(chain).toHaveBeenCalledWith(true)
+    cleanup()
+    // What the latest wrap-up did, for a step not done since
+    wrap(
+      <PlanLine
+        group={{
+          ...group,
+          plan: {
+            ...group.plan,
+            last: [
+              {
+                task: 't2',
+                what: 'started',
+                session: 'claude:s2',
+                at: '2026-12-11T00:00:00Z',
+              },
+            ],
+          },
+        }}
+        members={members}
+      />
+    )
+    expect(screen.getByText('Step 2 started in its project.')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Open it' }).getAttribute('href')
+    ).toContain('claude%3As2')
   })
 })
 

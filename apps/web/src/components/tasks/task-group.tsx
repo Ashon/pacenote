@@ -36,6 +36,7 @@ import type { GroupFacts } from '@/lib/todo-list'
 import { cn } from '@/lib/utils'
 import { PacenoteMonoMark } from '../logo'
 import { Line } from './task-line'
+import { PlanLine, PlanSteps } from './plan-steps'
 import { Pill } from './task-meta'
 import { text } from './task-group.text'
 import { closedBy } from './task-sessions'
@@ -64,6 +65,7 @@ export function GroupRow({
   onUngroup,
   onUndo,
   onFillAgain,
+  onChain,
   error,
   children,
 }: {
@@ -81,6 +83,8 @@ export function GroupRow({
   onUngroup: () => void
   onUndo: () => void
   onFillAgain: () => void
+  /** A plan's switch: the next step starts when you wrap one up */
+  onChain?: (on: boolean) => void
   error?: string
   children: React.ReactNode
 }) {
@@ -137,6 +141,7 @@ export function GroupRow({
             {facts.repo && (
               <span className="rounded-sm font-mono">{facts.repo}</span>
             )}
+            <PlanLine group={group} members={facts.members} />
             {filling && (
               <span className="motion-fade inline-flex items-center gap-1.5 font-medium text-primary">
                 <Sparkles aria-hidden="true" className="size-3" />
@@ -154,7 +159,8 @@ export function GroupRow({
               size="sm"
               variant="outline"
               onClick={onContinue}
-              title={t.continueAll}
+              // A plan goes on with its next step alone
+              title={group.plan ? undefined : t.continueAll}
             >
               <PacenoteMonoMark />
               {t.continueHereShort}
@@ -192,6 +198,7 @@ export function GroupRow({
             filling={filling}
             onUndo={onUndo}
             onFillAgain={onFillAgain}
+            onChain={onChain}
           />
           <div className="mt-3 ml-1.5 border-l-2 border-border pl-[1.125rem]">
             {children}
@@ -209,12 +216,14 @@ function GroupDetail({
   filling,
   onUndo,
   onFillAgain,
+  onChain,
 }: {
   group: TaskBundle
   facts: GroupFacts
   filling?: string
   onUndo: () => void
   onFillAgain: () => void
+  onChain?: (on: boolean) => void
 }) {
   const t = useText(text)
   const fill = group.fill
@@ -270,7 +279,16 @@ function GroupDetail({
             </span>
           </Line>
         )}
-        {facts.first && (
+        {group.plan && (
+          <div className="mb-1.5">
+            <PlanSteps
+              group={group}
+              members={facts.members}
+              onChain={onChain}
+            />
+          </div>
+        )}
+        {facts.first && !group.plan && (
           <Line label={t.first}>
             <a
               href={taskHash(facts.first.id)}

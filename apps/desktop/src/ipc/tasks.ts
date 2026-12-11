@@ -42,6 +42,8 @@ import {
   answerBundleSuggestion,
   bundlesOf,
   bundleTasks,
+  planBundle,
+  setPlanChain,
   moveOutOfBundle,
   readBundles,
   takeBackBundleFill,
@@ -260,6 +262,36 @@ export function registerTasksIpc(
       }
     bundler.fill(made)
     return { id: made }
+  })
+  // A plan: tasks across projects as steps in order (board V5)
+  ipc.handle('pacenote:tasks:plan', {}, (title, steps) => {
+    const t = localized(text)
+    const open = new Set(
+      allTaskViews(dataDir)
+        .filter((task) => task.status === 'open')
+        .map((task) => task.id)
+    )
+    const given = (Array.isArray(steps) ? steps : []).flatMap(
+      (raw: unknown) => {
+        const step = (raw ?? {}) as Record<string, unknown>
+        if (typeof step.task !== 'string' || !open.has(step.task)) return []
+        const after = Array.isArray(step.after)
+          ? step.after.filter((id): id is string => typeof id === 'string')
+          : undefined
+        return [{ task: step.task, ...(after && { after }) }]
+      }
+    )
+    const made = planBundle(dataDir, {
+      title: typeof title === 'string' ? title : '',
+      steps: given,
+      by: 'pace',
+    })
+    if (typeof made !== 'string') return { error: t.groupNeedsTwo }
+    bundler.fill(made)
+    return { id: made }
+  })
+  ipc.handle('pacenote:tasks:plan-chain', undefined, (id, on) => {
+    if (typeof id === 'string') setPlanChain(dataDir, id, on === true)
   })
   ipc.handle('pacenote:tasks:bundle-answer', undefined, (id, yes) => {
     if (typeof id !== 'string') return

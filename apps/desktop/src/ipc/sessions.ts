@@ -32,6 +32,8 @@ import type {
 import { CLI_NAMES } from '../../../../src/tasks/own-ai.js'
 import { saveRepo } from '../../../../src/tasks/folders.js'
 import { allTaskViews } from '../../../../src/tasks/store.js'
+import type { TaskView } from '../../../../src/tasks/types.js'
+import { samePath } from '../../../../src/sessions/view.js'
 import { addWork, readWork } from '../../../../src/tasks/work.js'
 import { codexThreadLink, openLink } from '../handoff.js'
 import { readSessionImage } from '../session-log.js'
@@ -47,6 +49,7 @@ import {
 import { registerSessionLinksIpc } from './sessions-links.js'
 import { registerOtherSessionsIpc } from './sessions-others.js'
 import { registerSessionWrapIpc } from './sessions-wrap.js'
+import { planChain } from './plan-chain.js'
 
 const run = promisify(execFile)
 
@@ -431,26 +434,7 @@ export function registerSessionsIpc(
       })
       if (started.error) return { error: t.sessionNotStarted(started.error) }
     }
-    if (task) {
-      if (task.repo) saveRepo(dataDir, task.repo, folder)
-      const work = readWork(dataDir)
-      // The marker its first message carries, when it is one not used yet
-      const id =
-        typeof marker === 'string' &&
-        UUID.test(marker) &&
-        !work.entries.some((entry) => entry.id === marker)
-          ? marker
-          : randomUUID()
-      addWork(dataDir, {
-        kind: 'session',
-        id,
-        task: task.id,
-        tool,
-        session,
-        cwd: folder,
-        startedAt: new Date().toISOString(),
-      })
-    }
+    if (task) linkStarted(task, tool, session, folder, marker)
     return { id: `${tool}:${session}` }
   })
 
@@ -561,7 +545,61 @@ export function registerSessionsIpc(
     return {}
   })
 
-  registerSessionWrapIpc(ipc, desktop, deps, rows)
+  /** A session started for a task: in its work log, its folder kept */
+  const linkStarted = (
+    task: TaskView,
+    tool: HostTool,
+    session: string,
+    folder: string,
+    marker?: unknown
+  ) => {
+    if (task.repo) saveRepo(dataDir, task.repo, folder)
+    const work = readWork(dataDir)
+    // The marker its first message carries, when it is one not used yet
+    const id =
+      typeof marker === 'string' &&
+      UUID.test(marker) &&
+      !work.entries.some((entry) => entry.id === marker)
+        ? marker
+        : randomUUID()
+    addWork(dataDir, {
+      kind: 'session',
+      id,
+      task: task.id,
+      tool,
+      session,
+      cwd: folder,
+      startedAt: new Date().toISOString(),
+    })
+  }
+
+  // A plan's next step, started by itself when you wrap one up (N9)
+  const chain = planChain({
+    dataDir,
+    log,
+    on: () => settings.effectiveEnv().TASKS_LINK_SESSIONS === 'on',
+    planFirst: () => settings.effectiveEnv().TASKS_PLAN_FIRST !== 'off',
+    busy: (folder) =>
+      [...host.list(), ...codex.list()].some(
+        (each) =>
+          samePath(each.cwd, folder) && (each.busy || Boolean(each.asks))
+      ),
+    begin: (task, folder, message) => {
+      const session = randomUUID()
+      const name = task.title.replace(/\s+/g, ' ').trim().slice(0, NAME_CHARS)
+      const started = host.begin(
+        session,
+        folder,
+        message.prompt.slice(0, FIRST_CHARS),
+        { name }
+      )
+      if (started.error) return { error: started.error }
+      linkStarted(task, 'claude', session, folder, message.marker)
+      return { id: `claude:${session}` }
+    },
+  })
+
+  registerSessionWrapIpc(ipc, desktop, deps, rows, chain)
 
   /** Changes how it asks before it acts: Claude Code's modes, or Codex's */
   ipc.handleDenying('pacenote:sessions:mode', noSuch, (id, mode) => {

@@ -38,6 +38,7 @@ import { readStored, writeStored } from '@/lib/storage'
 import { go } from '@/lib/utils'
 import { useYou } from '@/lib/you'
 import { PaceBar } from './pace-bar'
+import { nextSteps, prepareHref } from './plan-steps'
 import { NewTask } from './new-task'
 import {
   DoneAllDialog,
@@ -468,7 +469,12 @@ export function TasksPage({
                     return taskRow(item.task, motion as ListEntry<unknown>)
                   const group = item.group
                   const facts = groupFacts(group, data.tasks)
-                  const first = facts.first ?? facts.open[0]
+                  // A plan goes on with its next step, in that step's own
+                  // session (N13); a group, with all its tasks in one
+                  const step = group.plan
+                    ? nextSteps(group, facts.members)[0]?.task
+                    : undefined
+                  const first = step ?? facts.first ?? facts.open[0]
                   return (
                     <GroupRow
                       key={`group:${group.id}`}
@@ -507,7 +513,9 @@ export function TasksPage({
                         first && window.pacenoteDesktop?.sessions
                           ? () =>
                               go(
-                                `#/sessions/new/${encodeURIComponent(first.id)}?group=${encodeURIComponent(group.id)}`
+                                group.plan
+                                  ? prepareHref(first.id)
+                                  : `#/sessions/new/${encodeURIComponent(first.id)}?group=${encodeURIComponent(group.id)}`
                               )
                           : undefined
                       }
@@ -518,6 +526,14 @@ export function TasksPage({
                       }
                       onUngroup={() =>
                         void bundles.ungroup(group.id).then(showError(group.id))
+                      }
+                      onChain={
+                        group.plan && bundles.canPlan
+                          ? (on) =>
+                              void bundles
+                                .chain(group.id, on)
+                                .then(showError(group.id))
+                          : undefined
                       }
                       onUndo={() =>
                         void bundles

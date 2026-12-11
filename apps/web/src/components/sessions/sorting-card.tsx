@@ -1,6 +1,6 @@
 import type { PaceSorting } from '@src/pace/todo'
 import type { TaskView } from '@src/tasks/types'
-import { Check, CircleCheck, Layers } from 'lucide-react'
+import { Check, CircleCheck, Layers, Route } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineError } from '@/components/ui/inline-error'
@@ -19,7 +19,7 @@ import { text } from './sorting-card.text'
 
 interface Line {
   key: string
-  kind: 'group' | 'close'
+  kind: 'group' | 'close' | 'plan'
   title: string
   /** What it says under the title: the tasks, or why */
   detail?: string
@@ -28,6 +28,8 @@ interface Line {
   applied: boolean
   /** A task it names is no longer open */
   gone: boolean
+  /** A plan's steps, in order */
+  steps?: { number: number; title: string; repo?: string; after: number[] }[]
   apply: () => Promise<string | undefined>
 }
 
@@ -51,7 +53,41 @@ export function SortingCard({ sorting }: { sorting: PaceSorting }) {
     return group?.fill?.title ?? group?.name ?? t.aGroup
   }
 
+  const plan = sorting.plan
+  const planLine = (): Line | undefined => {
+    if (!plan || !bundles.canPlan) return undefined
+    const ids = plan.steps.map((step) => step.task)
+    const group = groupOf(ids[0]!)
+    // Applied once a group is this plan: its steps, in this order
+    const applied =
+      !!group?.plan &&
+      ids.every(
+        (id, index) =>
+          groupOf(id)?.id === group.id && group.plan!.steps[index]?.task === id
+      )
+    return {
+      key: 'plan',
+      kind: 'plan',
+      title: `${t.plan} · ${plan.title}`,
+      why: plan.why,
+      applied,
+      gone: !applied && !ids.every(open),
+      steps: plan.steps.map((step, index) => {
+        const after = step.after ?? (index > 0 ? [ids[index - 1]!] : [])
+        return {
+          number: index + 1,
+          title: titleOf(step.task),
+          ...(byId.get(step.task)?.repo && { repo: byId.get(step.task)!.repo }),
+          after: after.map((id) => ids.indexOf(id) + 1).filter((n) => n > 0),
+        }
+      }),
+      apply: () => bundles.plan(plan.title, plan.steps),
+    }
+  }
+  const planned = planLine()
+
   const lines: Line[] = [
+    ...(planned ? [planned] : []),
     ...sorting.groups.map((line, at): Line => {
       const target = line.into ?? groupOf(line.tasks[0]!)?.id
       const applied =
@@ -116,7 +152,12 @@ export function SortingCard({ sorting }: { sorting: PaceSorting }) {
       <ul className="mt-2 flex flex-col gap-1.5">
         {lines.map((line) => {
           const done = line.applied || line.gone
-          const Icon = line.kind === 'group' ? Layers : CircleCheck
+          const Icon =
+            line.kind === 'plan'
+              ? Route
+              : line.kind === 'group'
+                ? Layers
+                : CircleCheck
           return (
             <li key={line.key} className="flex items-start gap-2.5">
               {done ? (
@@ -160,6 +201,33 @@ export function SortingCard({ sorting }: { sorting: PaceSorting }) {
                   <p className="text-meta text-muted-foreground">
                     {line.detail}
                   </p>
+                )}
+                {line.steps && (
+                  <ol data-plan-steps className="mt-0.5 flex flex-col gap-0.5">
+                    {line.steps.map((step) => (
+                      <li key={step.number} className="flex gap-1.5 text-meta">
+                        <span className="w-3.5 shrink-0 text-right text-muted-foreground tabular-nums">
+                          {step.number}
+                        </span>
+                        <span className="min-w-0">
+                          {step.title}
+                          <span className="text-muted-foreground">
+                            {' · '}
+                            {[
+                              step.repo,
+                              step.after.length
+                                ? t.after(step.after)
+                                : step.number > 1
+                                  ? t.anyTime
+                                  : undefined,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
                 )}
                 {line.why && (
                   <p className="text-meta text-muted-foreground">{line.why}</p>

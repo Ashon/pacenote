@@ -21,6 +21,13 @@ const en = {
       ? 'With the task below, as one piece of work'
       : `With the ${others} tasks below, as one piece of work`,
   brief: (tool: string) => `What Pacenote asks of ${tool}`,
+  plan: 'Plan',
+  stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
+  stepState: { done: 'Done', now: 'Can go now', later: 'Later' } as Record<
+    'done' | 'now' | 'later',
+    string
+  >,
+  thisStep: 'This session',
 }
 
 const ko: typeof en = {
@@ -39,6 +46,10 @@ const ko: typeof en = {
   note: '프로젝트 노트',
   grouped: (others) => `아래 할 일 ${others}개와 한 가지 일로 묶었어요`,
   brief: (tool) => `Pacenote가 ${tool}에게 부탁한 것`,
+  plan: '계획',
+  stepOf: (step, total) => `${total}단계 중 ${step}단계`,
+  stepState: { done: '끝남', now: '시작할 수 있음', later: '나중' },
+  thisStep: '이 세션',
 }
 
 export const text: Record<Locale, typeof en> = { en, ko }

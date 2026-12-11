@@ -7,6 +7,7 @@ import {
   ListTodo,
   MessageSquare,
   NotebookPen,
+  Route,
   ScrollText,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -68,6 +69,8 @@ export function HandedPartView({
           </p>
         </div>
       )
+    case 'plan':
+      return <PlanCard part={part} />
     case 'project-note':
       return (
         <article
@@ -101,6 +104,65 @@ export function HandedPartView({
     case 'brief':
       return <Brief lines={part.lines} tool={tool} />
   }
+}
+
+/**
+ * The plan the task is a step of (board V5): which step this session is,
+ * how the steps before it ended, and what comes after
+ */
+function PlanCard({ part }: { part: Extract<HandedPart, { kind: 'plan' }> }) {
+  const t = useText(text)
+  const steps = [
+    ...part.steps,
+    { number: part.step, state: 'this' as const, title: '', repo: undefined },
+  ].sort((a, b) => a.number - b.number)
+  return (
+    <article
+      data-handed-plan
+      className="flex flex-col gap-1.5 rounded-[14px] bg-background px-3.5 py-3"
+    >
+      <p className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+        <Route aria-hidden="true" className="size-3.5 shrink-0" />
+        <span>{t.plan}</span>
+        <span aria-hidden="true">·</span>
+        <span>{t.stepOf(part.step, part.total)}</span>
+      </p>
+      <p className="text-section select-text">{part.title}</p>
+      <ol className="flex flex-col gap-1">
+        {steps.map((step) => (
+          <li key={step.number} className="flex min-w-0 gap-2 text-copy">
+            <span className="w-4 shrink-0 text-right text-meta text-muted-foreground tabular-nums">
+              {step.number}
+            </span>
+            {step.state === 'this' ? (
+              <span className="font-semibold text-primary">{t.thisStep}</span>
+            ) : (
+              <span className="flex min-w-0 flex-col">
+                <span
+                  className={cn(
+                    'select-text',
+                    step.state === 'done' && 'text-muted-foreground'
+                  )}
+                >
+                  {step.title}
+                </span>
+                <span className="text-meta text-muted-foreground">
+                  {[step.repo, t.stepState[step.state]]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                {'line' in step && step.line && (
+                  <span className="text-meta text-foreground/80 select-text">
+                    {step.line}
+                  </span>
+                )}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </article>
+  )
 }
 
 /** How many tasks a message's parts hand over */

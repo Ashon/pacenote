@@ -42,6 +42,14 @@ export type HandedPart =
   | { kind: 'task'; task: HandedTask }
   /** The group the tasks after it are in, with how many there are */
   | { kind: 'group'; title: string; others: number; summary?: string }
+  /** The plan the task is a step of: which step, and the others */
+  | {
+      kind: 'plan'
+      title: string
+      step: number
+      total: number
+      steps: HandedStep[]
+    }
   /** The note you keep on the project the task is in */
   | {
       kind: 'project-note'
@@ -64,6 +72,28 @@ const GROUP =
   /^The user grouped this task with (?:another|(\d+) others) as one piece of work: "(.*)"\. This session is for all of them/
 
 const ABOUT_GROUP = /^The group: (.+)$/
+
+/** A step of the plan as the message gives it, other than its own */
+export interface HandedStep {
+  number: number
+  state: 'done' | 'now' | 'later'
+  title: string
+  repo?: string
+  /** How it ended, for a done step */
+  line?: string
+}
+
+const PLAN =
+  /^This task is step (\d+) of (\d+) of the user's plan "(.*)" across projects\./
+
+const STEP =
+  /^Step (\d+) \((.*?), (done|can go now|later)\): (.*?)(?: \| How it ended: (.*))?$/
+
+const STATES = {
+  done: 'done',
+  'can go now': 'now',
+  later: 'later',
+} as const
 
 /** The lines Pacenote asks the AI something in, by how they start */
 const BRIEF = [
@@ -171,6 +201,8 @@ export function handedParts(text: string): HandedPart[] {
       const plain = line.trim()
       const group = GROUP.exec(plain)
       const about = ABOUT_GROUP.exec(plain)
+      const plan = PLAN.exec(plain)
+      const step = STEP.exec(plain)
       const last = parts.at(-1)
       if (INTRO.test(plain)) {
         flush()
@@ -195,6 +227,28 @@ export function handedParts(text: string): HandedPart[] {
         typed.every((each) => !each.trim())
       ) {
         last.summary = about[1]
+      } else if (plan) {
+        flush()
+        parts.push({
+          kind: 'plan',
+          title: plan[3] ?? '',
+          step: Number(plan[1]),
+          total: Number(plan[2]),
+          steps: [],
+        })
+      } else if (
+        step &&
+        last?.kind === 'plan' &&
+        typed.every((each) => !each.trim())
+      ) {
+        const repo = step[2] ?? ''
+        last.steps.push({
+          number: Number(step[1]),
+          state: STATES[step[3] as keyof typeof STATES],
+          title: step[4] ?? '',
+          ...(repo !== 'no repository' && { repo }),
+          ...(step[5] && { line: step[5] }),
+        })
       } else if (BRIEF.some((start) => plain.startsWith(start))) {
         flush()
         brief.push(plain)

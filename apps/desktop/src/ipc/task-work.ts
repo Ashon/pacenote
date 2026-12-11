@@ -42,6 +42,7 @@ import { draftReply } from '../drafter.js'
 import {
   handoffPrompt,
   noteFor,
+  planFor,
   openSession,
   resumeCommand,
   resumeSession,
@@ -326,15 +327,19 @@ export function registerTaskWorkIpc(
       const detail = taskDetail(id, 'en')
       if (!detail || detail.task.status !== 'open') return null
       const marker = randomUUID()
+      const plan = planFor(dataDir, id)
       return {
         prompt: handoffPrompt(detail.task, detail.context, {
           marker,
           planFirst: env().TASKS_PLAN_FIRST !== 'off',
           tool: 'claude',
           note: noteFor(dataDir, detail.task),
-          ...(typeof group === 'string' && {
-            group: groupFor(dataDir, group, id),
-          }),
+          // A step of a plan: its session is for this step alone (N13)
+          ...(plan
+            ? { plan }
+            : typeof group === 'string' && {
+                group: groupFor(dataDir, group, id),
+              }),
         }),
         marker,
         ...(detail.folder ? { folder: detail.folder } : {}),

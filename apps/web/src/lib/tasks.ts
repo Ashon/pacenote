@@ -138,6 +138,12 @@ export function useBundles() {
     bundle: (taskIds: string[], into?: string) =>
       done(bridge?.bundle?.(taskIds, into)),
     answer: (id: string, yes: boolean) => done(bridge?.answerBundle?.(id, yes)),
+    /** Whether this Mac keeps plans (board V5) */
+    canPlan: Boolean(bridge?.plan),
+    plan: (title: string, steps: { task: string; after?: string[] }[]) =>
+      done(bridge?.plan?.(title, steps)),
+    /** A plan's switch: its next step starts when you wrap one up */
+    chain: (id: string, on: boolean) => done(bridge?.planChain?.(id, on)),
     moveOut: (id: string, taskId: string) =>
       done(bridge?.moveOutOfBundle?.(id, taskId)),
     ungroup: (id: string) => done(bridge?.ungroupBundle?.(id)),

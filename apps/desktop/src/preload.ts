@@ -120,6 +120,10 @@ const bridge = {
     // Groups of tasks: by hand, your AI's suggestion, its fill, Done all
     bundle: (taskIds, into) =>
       ipcRenderer.invoke('pacenote:tasks:bundle', taskIds, into),
+    plan: (title, steps) =>
+      ipcRenderer.invoke('pacenote:tasks:plan', title, steps),
+    planChain: (id, on) =>
+      ipcRenderer.invoke('pacenote:tasks:plan-chain', id, on),
     answerBundle: (id, yes) =>
       ipcRenderer.invoke('pacenote:tasks:bundle-answer', id, yes),
     moveOutOfBundle: (id, taskId) =>

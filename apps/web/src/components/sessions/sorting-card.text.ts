@@ -15,6 +15,9 @@ const en = {
   allApplied: 'All applied.',
   choose: (title: string) => `Apply: ${title}`,
   tasks: (count: number) => (count === 1 ? '1 task' : `${count} tasks`),
+  plan: 'Plan',
+  after: (steps: number[]) => `after ${steps.join(', ')}`,
+  anyTime: 'any time',
 }
 
 const ko: typeof en = {
@@ -31,6 +34,9 @@ const ko: typeof en = {
   allApplied: '모두 반영했어요.',
   choose: (title) => `반영: ${title}`,
   tasks: (count) => `할 일 ${count}개`,
+  plan: '계획',
+  after: (steps) => `${steps.join(', ')} 다음`,
+  anyTime: '언제든',
 }
 
 export const text: Record<Locale, typeof en> = { en, ko }

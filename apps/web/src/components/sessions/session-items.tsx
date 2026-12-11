@@ -588,6 +588,7 @@ function Part({
     case 'handoff':
     case 'task':
     case 'group':
+    case 'plan':
     case 'project-note':
     case 'brief':
       return <HandedPartView part={part} tool={tool} count={count} />
