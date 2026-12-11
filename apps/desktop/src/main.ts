@@ -91,6 +91,7 @@ import { MacUseWatch, macName } from './macs.js'
 import { FoundHere } from './found.js'
 import { K8sSetup } from './k8s-setup.js'
 import { appMcpLaunch, McpClients, mcpLaunch } from './mcp-clients.js'
+import { isPaceFolder, paceLimits } from '../../../src/pace/todo.js'
 import { recordCollection, TaskCollector } from './task-collector.js'
 import { codexDefaults, writeOpencodeConfig, type Bins } from './headless.js'
 import { OwnAi } from './own-ai.js'
@@ -515,6 +516,11 @@ const sessionHost = new SessionHost({
   warn: (message) => log.warn(message),
   // Grown since its turn here: continued somewhere else, resumed again
   logSize: (session) => claudeLogSize(homedir(), session),
+  // Pace on Todo reads and suggests, with Pacenote's tools alone
+  limits: (cwd) =>
+    isPaceFolder(dataDir, cwd)
+      ? paceLimits(appMcpLaunch(paths.historyMcp))
+      : undefined,
   ...hostNotices('claude'),
 })
 /** The Codex sessions Pacenote runs (Z2), as Claude Code's */

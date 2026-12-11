@@ -1,3 +1,4 @@
+import { isSortingStep, sortingOf } from '../../../src/pace/todo.js'
 import {
   closeSync,
   existsSync,
@@ -388,11 +389,15 @@ class TalkReader {
   }
 
   private step(name: unknown, input: unknown, at?: string) {
+    const sorting = isSortingStep(String(name ?? ''))
+      ? sortingOf(input)
+      : undefined
     return this.push({
       role: 'tool',
       name: String(name ?? ''),
       text: stepLine(input) || String(name ?? ''),
       at,
+      ...(sorting ? { sorting } : {}),
     })
   }
 

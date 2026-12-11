@@ -1,3 +1,4 @@
+import { isPaceFolder, paceFolder } from '../../../../src/pace/todo.js'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { localized } from '../../../../src/i18n/locale.js'
@@ -83,7 +84,9 @@ export function sessionRows(desktop: Desktop, deps: SessionsDeps) {
   const codexTitles = new CodexTitles(
     process.env.CODEX_HOME || path.join(home, '.codex')
   )
-  const yours = (cwd: string) => yourFolder(home, cwd, [dataDir])
+  /** Your folders, and Pace's on Todo (src/pace/todo.ts) */
+  const yours = (cwd: string) =>
+    isPaceFolder(dataDir, cwd) || yourFolder(home, cwd, [dataDir])
   /** The host that runs a tool's sessions */
   const hostOf = (tool: 'claude' | 'codex') =>
     tool === 'claude' ? host : codex
@@ -227,6 +230,7 @@ export function sessionRows(desktop: Desktop, deps: SessionsDeps) {
           task: { id: suggestion.task, title: titleOf.get(suggestion.task)! },
         })
     const view = sessionsView({
+      pace: paceFolder(dataDir),
       now,
       dayStart,
       agents,

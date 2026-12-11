@@ -531,6 +531,11 @@ export interface DesktopBridge {
      */
     start(how: NewSessionStart): Promise<{ id?: string; error?: string }>
     /**
+     * Starts Pace on Todo with what you typed (src/pace/todo.ts), for one
+     * project when area names it; its page's id. The desktop app's alone.
+     */
+    pace?(said: string, area?: string): Promise<{ id?: string; error?: string }>
+    /**
      * Whether Codex can run a session here, for the new session page (Z1).
      * The desktop app's: a device starts Claude Code sessions until its app
      * asks.

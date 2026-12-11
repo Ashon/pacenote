@@ -8,6 +8,7 @@
  * data, so the UI and the MCP server read the same shapes.
  */
 
+import type { PaceSorting } from '../pace/todo.js'
 import type { TokenUsage } from '../history/usage.js'
 import type { MadeThing } from '../sessions/types.js'
 import type { OwnCli, Switch, Unable } from './own-ai.js'
@@ -554,6 +555,8 @@ export interface SessionItem {
    * answer that linked it
    */
   made?: string[]
+  /** Pace's suggestion on Todo (propose_sorting), shown as a card */
+  sorting?: PaceSorting
 }
 
 /** A task as its detail shows it, from the desktop app */

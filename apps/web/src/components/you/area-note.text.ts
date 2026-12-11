@@ -19,6 +19,9 @@ const en = {
   notUndone: 'Could not undo it. Try again.',
   write: 'Write a note',
   edit: 'Edit',
+  talk: 'Talk with Pace',
+  talkAsk: (area: string) =>
+    `Let's sort out what is open in ${area}, and what comes next.`,
   hint: 'Keep it short: a new session reads all of it before it starts. Leave a line empty to leave it out.',
   fields: {
     goal: 'Goal',
@@ -56,6 +59,8 @@ const ko: typeof en = {
   notUndone: '되돌리지 못했어요. 다시 시도해 주세요.',
   write: '노트 쓰기',
   edit: '고치기',
+  talk: 'Pace와 이야기',
+  talkAsk: (area) => `${area}에 열린 일과 다음에 할 일을 같이 정리해 줘.`,
   hint: '짧게 적어 주세요. 새 세션이 시작하기 전에 전부 읽어요. 비워 둔 칸은 빠져요.',
   fields: {
     goal: '목표',

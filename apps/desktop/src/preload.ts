@@ -233,6 +233,8 @@ const bridge = {
       ipcRenderer.invoke('pacenote:sessions:wrap-up', id, how),
     mode: (id, mode) => ipcRenderer.invoke('pacenote:sessions:mode', id, mode),
     start: (how) => ipcRenderer.invoke('pacenote:sessions:start', how),
+    pace: (said, area) =>
+      ipcRenderer.invoke('pacenote:sessions:pace', said, area),
     tools: () => ipcRenderer.invoke('pacenote:sessions:tools'),
     onChanged: subscribe<string>('pacenote:sessions:changed'),
     onLive: subscribe<{ id: string; live: SessionLive }>(

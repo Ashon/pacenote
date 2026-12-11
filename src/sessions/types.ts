@@ -69,7 +69,7 @@ export interface SessionRow {
 
 /** Sessions of one of your areas (You), one repository, or neither */
 export interface SessionGroup {
-  /** area:<id>, repo:<id>, or none */
+  /** area:<id>, repo:<id>, pace (Pace on Todo), or none */
   key: string
   /** The area's or the repository's name; none: not in a project */
   name?: string

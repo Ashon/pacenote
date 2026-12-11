@@ -5,7 +5,12 @@ import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { localized } from '../../../../src/i18n/locale.js'
+import { getLocale, localized } from '../../../../src/i18n/locale.js'
+import {
+  makePaceFolder,
+  paceFirstMessage,
+  paceName,
+} from '../../../../src/pace/todo.js'
 import { checkCli, olderThan } from '../../../../src/reasoners/host-check.js'
 import { hostEnv } from '../../../../src/sandbox/host.js'
 import { runProcess } from '../../../../src/sandbox/process.js'
@@ -447,6 +452,33 @@ export function registerSessionsIpc(
       })
     }
     return { id: `${tool}:${session}` }
+  })
+
+  /**
+   * Starts Pace on Todo (src/pace/todo.ts) with what you typed: a Claude
+   * Code session in Pace's own folder, reading and suggesting with
+   * Pacenote's tools alone; area, when you opened it from a project. Its
+   * page's id.
+   */
+  ipc.handleDenying('pacenote:sessions:pace', noSuch, (said, area) => {
+    const t = localized(text)
+    if (settings.effectiveEnv().TASKS_LINK_SESSIONS !== 'on')
+      return { error: t.sessionsOff }
+    const typed = typeof said === 'string' ? said.trim() : ''
+    if (!typed) return { error: t.emptyMessage }
+    const project =
+      typeof area === 'string' && area.trim()
+        ? area.trim().slice(0, 200)
+        : undefined
+    const session = randomUUID()
+    const started = host.begin(
+      session,
+      makePaceFolder(dataDir),
+      paceFirstMessage(typed.slice(0, MESSAGE_CHARS), getLocale(), project),
+      { name: paceName(typed) }
+    )
+    if (started.error) return { error: t.sessionNotStarted(started.error) }
+    return { id: `claude:${session}` }
   })
 
   /** Runs Codex as you would: your PATH, outside any project */

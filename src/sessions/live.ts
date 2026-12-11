@@ -246,8 +246,21 @@ export const isSessionMode = (mode: unknown): mode is SessionMode =>
 const modeArgs = (mode: SessionMode | undefined) =>
   mode && mode !== 'default' ? ['--permission-mode', mode] : []
 
+/**
+ * What a session runs with beyond the usual: Pace's on Todo, the tools it
+ * has (args) and the ones it may never use (disallow)
+ */
+export interface HostLimits {
+  args: string[]
+  disallow: string[]
+}
+
 /** Claude Code's arguments for a session Pacenote runs */
-export function hostArgs(session: string, start: HostStart): string[] {
+export function hostArgs(
+  session: string,
+  start: HostStart,
+  limits?: HostLimits
+): string[] {
   return [
     '-p',
     ...(start.kind === 'new'
@@ -275,8 +288,10 @@ export function hostArgs(session: string, start: HostStart): string[] {
     '--replay-user-messages',
     '--permission-prompt-tool',
     'stdio',
+    ...(limits?.args ?? []),
     // It asks its questions in its answer, which you answer in the composer
     '--disallowedTools',
     'AskUserQuestion',
+    ...(limits?.disallow ?? []),
   ]
 }

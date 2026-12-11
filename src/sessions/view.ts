@@ -84,6 +84,8 @@ export interface SessionsInput {
   repos: ReadonlyMap<string, { id: string; name?: string } | undefined>
   /** Your areas (You), each with its repositories (owner/name) */
   areas: { id: string; name: string; repos: string[] }[]
+  /** Pace's folder on Todo (src/pace/todo.ts): its sessions, a group first */
+  pace?: string
   /**
    * The task each session is linked to, by the tool's session id; closed
    * once it is
@@ -349,6 +351,12 @@ export function sessionsView(
 function groupRows(rows: SessionRow[], input: SessionsInput): SessionGroup[] {
   const groups = new Map<string, SessionGroup>()
   for (const row of rows) {
+    if (input.pace && samePath(row.cwd, input.pace)) {
+      const kept = groups.get('pace')
+      if (kept) kept.sessions.push(row)
+      else groups.set('pace', { key: 'pace', name: 'Pace', sessions: [row] })
+      continue
+    }
     const repo = input.repos.get(row.cwd)
     const name = repo?.name?.toLowerCase()
     const area = name
@@ -383,7 +391,11 @@ function groupRows(rows: SessionRow[], input: SessionsInput): SessionGroup[] {
     )
   return [...groups.values()].sort(
     (a, b) =>
+      Number(b.key === 'pace') - Number(a.key === 'pace') ||
       Number(a.key === 'none') - Number(b.key === 'none') ||
       latest(b) - latest(a)
   )
 }
+
+const samePath = (a: string, b: string) =>
+  a.replace(/\/+$/, '') === b.replace(/\/+$/, '')

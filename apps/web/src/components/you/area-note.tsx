@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { InlineError } from '@/components/ui/inline-error'
 import { formatRelative } from '@/lib/format'
 import { useText } from '@/lib/i18n'
+import { usePaceStart } from '@/lib/pace'
 import { cn } from '@/lib/utils'
 import { text } from './area-note.text'
 
@@ -34,6 +35,8 @@ export function AreaNoteCard({
   const [undoing, setUndoing] = useState(false)
   const [undoError, setUndoError] = useState<string>()
   const pace = note?.pace
+  /** Pace on Todo, opened on this project (N6) */
+  const talk = usePaceStart()
   const undo = async () => {
     if (!onUndo) return
     setUndoing(true)
@@ -77,11 +80,22 @@ export function AreaNoteCard({
               : t.written(formatRelative(note.at))}
           </span>
         )}
+        {talk.can && (
+          <Button
+            size="xs"
+            variant="ghost"
+            className="ml-auto"
+            disabled={talk.starting}
+            onClick={() => void talk.start(t.talkAsk(area), area)}
+          >
+            {t.talk}
+          </Button>
+        )}
         {onSave && (
           <Button
             size="xs"
             variant={note ? 'ghost' : 'outline'}
-            className="ml-auto"
+            className={cn(!talk.can && 'ml-auto')}
             onClick={() => setEditing(true)}
           >
             {note ? t.edit : t.write}
@@ -140,7 +154,7 @@ export function AreaNoteCard({
           )}
         </div>
       )}
-      <InlineError error={undoError} />
+      <InlineError error={undoError ?? talk.error} />
     </section>
   )
 }

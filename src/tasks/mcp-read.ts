@@ -7,7 +7,7 @@ import type { AreaNote, AreaRole } from '../you/types.js'
 import { z } from 'zod'
 import { outcomeOf, taskContext, threadOf } from './context.js'
 import { CLI_NAMES } from './own-ai.js'
-import { groupAround, readBundles } from './bundles.js'
+import { bundlesOf, groupAround, readBundles } from './bundles.js'
 import { isFillUpdate } from './filled.js'
 import type { TaskToolsOptions } from './mcp.js'
 import { respond, taskRef, type TaskTools } from './mcp-shared.js'
@@ -263,6 +263,17 @@ export function openTasks(
     options.now?.()
   )
 ) {
+  // The group each is in, so a suggestion can name it (propose_sorting)
+  const groups = new Map<string, { id: string; name?: string }>()
+  for (const group of bundlesOf(view.tasks, readBundles(options.dataDir))
+    .groups)
+    for (const task of group.tasks)
+      groups.set(task, {
+        id: group.id,
+        ...((group.fill?.title ?? group.name)
+          ? { name: group.fill?.title ?? group.name }
+          : {}),
+      })
   return view.tasks
     .filter((task) => task.status === 'open' && keep(task))
     .slice(0, limit)
@@ -270,6 +281,8 @@ export function openTasks(
       id: task.id,
       title: task.title,
       kind: task.kind,
+      repo: task.repo,
+      group: groups.get(task.id),
       askedBy: task.askedBy,
       source: sourceOf(task).label,
       where: task.source.label,

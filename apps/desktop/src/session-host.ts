@@ -5,6 +5,7 @@ import {
   type CanUseTool,
   contextOf,
   hostArgs,
+  type HostLimits,
   type HostStart,
   interruptLine,
   isSessionMode,
@@ -45,6 +46,11 @@ import {
 export interface SessionHostOptions extends RunHostOptions {
   /** How long a copy has to say its id (tests) */
   namedMs?: number
+  /**
+   * What a session in this folder runs with beyond the usual, every time it
+   * starts or resumes: Pace's on Todo (src/pace/session.ts)
+   */
+  limits?: (cwd: string) => HostLimits | undefined
 }
 
 interface Hosted extends Run {
@@ -213,7 +219,10 @@ export class SessionHost extends RunHost<Hosted, SessionHostOptions> {
     this.failed.delete(session)
     let proc: HostProcess
     try {
-      proc = this.launch(hostArgs(session, start), cwd)
+      proc = this.launch(
+        hostArgs(session, start, this.options.limits?.(cwd)),
+        cwd
+      )
     } catch (error) {
       return { error: (error as Error).message }
     }

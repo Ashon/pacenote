@@ -5,6 +5,7 @@ import { registerChangeTools } from './mcp-change.js'
 import { registerCollectionTools } from './mcp-collect.js'
 import { registerTaskPrompts } from './mcp-prompts.js'
 import { registerReadTools } from './mcp-read.js'
+import { registerSortingTools } from './mcp-sorting.js'
 import type { TaskTools } from './mcp-shared.js'
 import { inUserLanguage } from './prompts.js'
 import type { TasksSettings } from './settings.js'
@@ -81,4 +82,5 @@ export function registerTaskTools(
   registerCollectionTools(tools)
   registerChangeTools(tools)
   registerReadTools(tools)
+  registerSortingTools(tools)
 }

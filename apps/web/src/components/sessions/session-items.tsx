@@ -5,6 +5,7 @@ import {
   toolLabel,
   type SaidPart,
 } from '@src/sessions/said'
+import type { PaceSorting } from '@src/pace/todo'
 import type { MadeThing, SessionLive } from '@src/sessions/types'
 import type { SessionItem } from '@src/tasks/types'
 import {
@@ -53,6 +54,7 @@ import { useSessionImage } from '@/lib/sessions'
 import { cn } from '@/lib/utils'
 import { HandedPartView, tasksHanded, Said } from './handed-task'
 import { MadeCard, type OpenMade } from './made-card'
+import { SortingCard } from './sorting-card'
 import { PaceAvatar } from '../pace-avatar'
 import { text } from './session-items.text'
 import { text as rowText } from '../tasks/task-row.text'
@@ -116,6 +118,7 @@ type Block =
   | { kind: 'turn'; item: SessionItem; at: number }
   | { kind: 'steps'; items: SessionItem[]; at: number }
   | { kind: 'made'; keys: string[]; at: number }
+  | { kind: 'sorting'; sorting: PaceSorting; at: number }
 
 /**
  * Turns, and the steps between them together; what a step or an answer made,
@@ -131,6 +134,9 @@ function blocksOf(items: readonly SessionItem[]): Block[] {
     else if (last?.kind === 'steps') last.items.push(item)
     else blocks.push({ kind: 'steps', items: [item], at })
     if (item.made?.length) blocks.push({ kind: 'made', keys: item.made, at })
+    // Pace's suggestion on Todo: a card of lines to apply
+    if (item.sorting && !item.failed)
+      blocks.push({ kind: 'sorting', sorting: item.sorting, at })
   })
   return blocks
 }
@@ -164,6 +170,12 @@ export function TalkItems({
   return blocksOf(items).map((block) => {
     if (block.kind === 'steps')
       return <Steps key={block.at} items={block.items} cwd={cwd} />
+    if (block.kind === 'sorting')
+      return (
+        <li key={`${block.at}:sorting`} className="ml-10">
+          <SortingCard sorting={block.sorting} />
+        </li>
+      )
     if (block.kind === 'turn')
       return (
         <Turn

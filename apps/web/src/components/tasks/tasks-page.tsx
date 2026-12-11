@@ -37,6 +37,7 @@ import { clearNewTask, useNewTaskAsked } from '@/lib/new-task'
 import { readStored, writeStored } from '@/lib/storage'
 import { go } from '@/lib/utils'
 import { useYou } from '@/lib/you'
+import { PaceBar } from './pace-bar'
 import { NewTask } from './new-task'
 import {
   DoneAllDialog,
@@ -389,6 +390,9 @@ export function TasksPage({
         sessions={sessionsLine(sessions)}
       />
       <YourWork you={data.collectedAt ? you : undefined} />
+      {sessions?.on && (
+        <PaceBar tasks={counts.open} projects={you?.areas.length ?? 0} />
+      )}
       {offer && (
         <LeaveOutOffer
           offer={offer}
