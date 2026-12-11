@@ -161,6 +161,7 @@ export function WrapUpDialog({
       summary: summary ?? '',
       keep: (read?.left ?? []).filter((item) => keep.has(item)),
       close: closable && closeToo,
+      ...(read?.note ? { note: read.note.change } : {}),
     })
     setBusy(false)
     if (failed) setError(failed)
@@ -214,6 +215,24 @@ export function WrapUpDialog({
               </label>
             ))}
           </fieldset>
+        )}
+        {read?.note && (
+          <div
+            data-wrap-note
+            className="flex flex-col gap-1 rounded-[10px] bg-well px-3 py-2.5"
+          >
+            <p className="text-meta text-muted-foreground">
+              {t.noteChange(read.note.area)}
+            </p>
+            {read.note.changed.map((field) => (
+              <p key={field} className="text-body select-text">
+                <span className="text-muted-foreground">
+                  {t.noteFields[field]}:{' '}
+                </span>
+                {read.note!.change[field] || t.noteCleared}
+              </p>
+            ))}
+          </div>
         )}
         {closable && (
           <label className="flex cursor-pointer items-center gap-2.5 text-body">

@@ -5,12 +5,33 @@ import { respond, taskRef, type TaskTools } from './mcp-shared.js'
 import { inUserLanguage } from './prompts.js'
 import { TASK_ACTIONS, TASK_CONFIDENCES } from './types.js'
 import { addFollowUp, closeTask, updateTask, wrapUpTask } from './write.js'
+import { allTaskViews } from './store.js'
+import { keepNote, NOTE_CHANGE_SHAPE } from '../you/note-keep.js'
+import { noteChangeOf } from '../you/note.js'
 
 const REPLY = 'A reply for the user to send in the thread, in its language'
 
 /** What a wrap-up says, for close_task and wrap_up_task */
 const wrapUp = (locale: Locale) =>
   `How it ended, in two or three sentences ${inUserLanguage(locale)}: what was done or decided and by whom, and anything left after it. It is what reminds the user, and the next task like it, later; no secrets or personal details.`
+
+/** What a session changes in its project's note as its task ends */
+const projectNote = (locale: Locale) =>
+  z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      `What this work changes in the note of the task's project (task_context's projectNote; project_note reads it), ${inUserLanguage(locale)}: ${NOTE_CHANGE_SHAPE} Pacenote keeps it at once and the user can undo it.`
+    )
+
+/** Keeps a session's change to the note of its task's project */
+const keepProjectNote = (dataDir: string, id: string, change: unknown) => {
+  const task = change
+    ? allTaskViews(dataDir).find((each) => each.id === id)
+    : undefined
+  const kept = task && keepNote(dataDir, task, noteChangeOf(change))
+  return kept ? { projectNote: kept } : {}
+}
 
 /**
  * The tools that change a task: add_followup keeps work left after one,
@@ -169,10 +190,11 @@ export function registerChangeTools({
           .describe(`What was done, in a line, ${inTheirs}`),
         reply: z.string().optional().describe(REPLY),
         wrap_up: z.string().optional().describe(wrapUp(locale)),
+        project_note: projectNote(locale),
       },
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
-    ({ task, why, note, reply, wrap_up }) =>
+    ({ task, why, note, reply, wrap_up, project_note }) =>
       respond(options, () => {
         const closed = closeTask(options.dataDir, task, why, new Date(now()), {
           by: client(),
@@ -189,6 +211,7 @@ export function registerChangeTools({
             why,
             wrapUp: closed.wrapUp?.text,
           },
+          ...keepProjectNote(options.dataDir, closed.id, project_note),
         }
       })
   )
@@ -204,10 +227,11 @@ export function registerChangeTools({
       inputSchema: {
         task: taskRef(),
         wrap_up: z.string().min(1).describe(wrapUp(locale)),
+        project_note: projectNote(locale),
       },
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
-    ({ task, wrap_up }) =>
+    ({ task, wrap_up, project_note }) =>
       respond(options, () => {
         const result = wrapUpTask(
           options.dataDir,
@@ -223,7 +247,10 @@ export function registerChangeTools({
           ? {
               unchanged: { id, title, why: `Left as it is: ${result.refused}` },
             }
-          : { wrappedUp: { id, title, wrapUp: wrapUp?.text } }
+          : {
+              wrappedUp: { id, title, wrapUp: wrapUp?.text },
+              ...keepProjectNote(options.dataDir, id, project_note),
+            }
       })
   )
 }

@@ -204,6 +204,7 @@ const bridge = {
     merge: (id, into) => ipcRenderer.invoke('pacenote:you:merge', id, into),
     leave: (id, left) => ipcRenderer.invoke('pacenote:you:leave', id, left),
     note: (id, note) => ipcRenderer.invoke('pacenote:you:note', id, note),
+    undoNote: (id) => ipcRenderer.invoke('pacenote:you:undo-note', id),
   },
   // Sessions: the sessions on this Mac, opening one, and its log
   sessions: {

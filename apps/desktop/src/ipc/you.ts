@@ -10,7 +10,7 @@ import {
   renameArea,
   takeOut,
 } from '../../../../src/you/areas.js'
-import { cleanNote, noteArea } from '../../../../src/you/note.js'
+import { cleanNote, noteArea, undoPaceNote } from '../../../../src/you/note.js'
 import {
   countRecap,
   keepWritten,
@@ -99,6 +99,11 @@ export function registerYouIpc(ipc: Ipc, desktop: Desktop): void {
     return area && note !== null
       ? fixYou((file) => noteArea(file, area, note))
       : null
+  })
+  // Takes Pace's last change to an area's note back
+  ipc.handle('pacenote:you:undo-note', null, (id) => {
+    const area = short(id)
+    return area ? fixYou((file) => undoPaceNote(file, area) ?? file) : null
   })
   // Recap: what you did in a day, a week or a month (src/you/recap.ts),
   // counted again at most every minute; Write it up asks Claude Code with no

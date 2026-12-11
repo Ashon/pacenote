@@ -1,4 +1,5 @@
 import type { SessionItem, WorkTool } from '../tasks/types.js'
+import type { AreaNoteDraft, NoteField } from '../you/types.js'
 
 /**
  * Sessions (the desktop app's Sessions screen): the Claude Code and Codex
@@ -172,7 +173,17 @@ export interface SessionTools {
  * request); done, whether it reads as finished. by: the AI that wrote it.
  */
 export type SessionWrapDraft =
-  | { done: boolean; summary: string; left: string[]; by: string }
+  | {
+      done: boolean
+      summary: string
+      left: string[]
+      by: string
+      /**
+       * What Pace changes in the note of the task's project as you wrap it
+       * up: the area, the fields it changes and what they say now
+       */
+      note?: { area: string; changed: NoteField[]; change: AreaNoteDraft }
+    }
   | { error: string }
 
 /**
@@ -183,6 +194,8 @@ export interface SessionWrapUp {
   summary: string
   keep: string[]
   close: boolean
+  /** The draft's change to the project's note, which Pace keeps */
+  note?: AreaNoteDraft
 }
 
 /** A session as Pacenote runs it, from what Claude Code tells it */

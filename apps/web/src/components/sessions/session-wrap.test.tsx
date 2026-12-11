@@ -172,4 +172,42 @@ describe('Wrap up', () => {
       })
     )
   })
+
+  it("says what Pace changes in the project's note, and passes it on", async () => {
+    const onWrapUp = vi.fn(async () => undefined)
+    inPage(
+      <WrapUpDialog
+        task="Retry limit"
+        closable={false}
+        open
+        onClose={() => {}}
+        onDraft={async () => ({
+          done: true,
+          summary: 'Raised the limit to 5.',
+          left: [],
+          by: 'Codex',
+          note: {
+            area: 'Payments',
+            changed: ['doing', 'next'],
+            change: { doing: '', next: 'Watch refunds a week' },
+          },
+        })}
+        onWrapUp={onWrapUp}
+      />
+    )
+    expect(
+      await screen.findByText(/Pace keeps the note on Payments/)
+    ).toBeTruthy()
+    expect(screen.getByText('Watch refunds a week')).toBeTruthy()
+    expect(screen.getByText('(cleared)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Wrap up' }))
+    await waitFor(() =>
+      expect(onWrapUp).toHaveBeenCalledWith({
+        summary: 'Raised the limit to 5.',
+        keep: [],
+        close: false,
+        note: { doing: '', next: 'Watch refunds a week' },
+      })
+    )
+  })
 })

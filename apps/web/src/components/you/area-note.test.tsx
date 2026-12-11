@@ -80,4 +80,28 @@ describe("an area's note", () => {
     expect(screen.getByText('Refunds within a day')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
   })
+
+  it('says what Pace changed, and takes it back on Undo', async () => {
+    const onUndo = vi.fn(async () => undefined)
+    show({
+      note: {
+        ...note,
+        next: 'Watch refunds',
+        pace: { changed: ['next'], before: { goal: note.goal } },
+      },
+      onSave: vi.fn(),
+      onUndo,
+    })
+    expect(
+      screen.getByText('Pace changed Next as work here wrapped up.')
+    ).toBeTruthy()
+    expect(screen.getByText(/Pace kept it/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(onUndo).toHaveBeenCalled())
+  })
+
+  it('has no Pace line on a note you wrote', () => {
+    show({ note, onSave: vi.fn(), onUndo: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
 })

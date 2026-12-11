@@ -43,8 +43,16 @@ export type NoteField = 'goal' | 'doing' | 'stuck' | 'next' | 'know'
 /** A note as you write it */
 export type AreaNoteDraft = Partial<Record<NoteField, string>>
 
-/** An area's note: each field as you wrote it, and when you last did */
-export type AreaNote = AreaNoteDraft & { at: string }
+/**
+ * An area's note: each field as written, and when. Pace keeps it as work on
+ * the area wraps up (note.ts paceNote): then it says so, which fields it
+ * changed and what they said before, for you to undo. Your own edit clears
+ * that.
+ */
+export type AreaNote = AreaNoteDraft & {
+  at: string
+  pace?: { changed: NoteField[]; before: AreaNoteDraft; task?: string }
+}
 
 export interface YouFile {
   version: 1

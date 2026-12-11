@@ -98,7 +98,7 @@ export function taskInstructions(options: TaskToolsOptions): string {
   const noted = options.repo && hasNote(options.dataDir, options.repo)
   lines.push(
     noted
-      ? `The user keeps a note on the project this folder is in (${noted}): where it stands and what is good to know. Call project_note before you start work here, unless your first message already has it.`
+      ? `The user keeps a note on the project this folder is in (${noted}): where it stands and what is good to know. Call project_note before you start work here, unless your first message already has it. When your work changes where the project stands, say so in project_note of close_task or wrap_up_task as the task ends.`
       : 'project_note gives the note the user keeps on a project (an area of my_work), when they keep one.'
   )
   if (here.length > 0) {

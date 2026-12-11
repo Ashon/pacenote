@@ -11,6 +11,8 @@ import {
   type TaskView,
 } from '../../../../src/tasks/types.js'
 import { addFollowUp, closeTask } from '../../../../src/tasks/write.js'
+import { keepNote } from '../../../../src/you/note-keep.js'
+import { noteChangeOf } from '../../../../src/you/note.js'
 import { readSessionLog } from '../session-log.js'
 import { text } from '../main.text.js'
 import type { Desktop } from './context.js'
@@ -95,7 +97,10 @@ export function registerSessionWrapIpc(
       const found = await wrapOf(id)
       if ('error' in found) return found
       const { row, task } = found
-      const { summary, keep, close } = (how ?? {}) as Record<string, unknown>
+      const { summary, keep, close, note } = (how ?? {}) as Record<
+        string,
+        unknown
+      >
       closeTask(dataDir, task.id, 'resolved', new Date(), {
         by: WORK_TOOL_CLIENTS[row.tool],
         wrapUp: typeof summary === 'string' ? summary : undefined,
@@ -119,9 +124,11 @@ export function registerSessionWrapIpc(
           )
         )
           kept += 1
+      // Pace keeps the project's note with what the draft said changed
+      const noted = keepNote(dataDir, task, noteChangeOf(note))
       if (close !== false) closeHere(row.id)
       log.info(
-        `Wrapped up ${task.id} from its ${row.tool} session${kept ? `, ${kept} left kept as tasks` : ''}`
+        `Wrapped up ${task.id} from its ${row.tool} session${kept ? `, ${kept} left kept as tasks` : ''}${noted ? `, its project's note changed (${noted.changed.join(', ')})` : ''}`
       )
       return { kept }
     }

@@ -1,6 +1,12 @@
 import type { TaskView } from '../tasks/types.js'
 import { taskArea } from './task-area.js'
-import type { AreaNote, AreaRecord, NoteField, YouFile } from './types.js'
+import type {
+  AreaNote,
+  AreaNoteDraft,
+  AreaRecord,
+  NoteField,
+  YouFile,
+} from './types.js'
 
 /**
  * A project's note: what you keep about an area so a new session starts
@@ -75,6 +81,83 @@ export function noteArea(
       return note ? { ...rest, note } : rest
     }),
   }
+}
+
+/** A field Pace writes, at most this long */
+const PACE_FIELD_CHARS = 600
+
+/**
+ * Pace's change to a note: the fields it says, each in full (an empty one
+ * clears it), the rest kept. Only strings under a field's name count.
+ */
+export function noteChangeOf(value: unknown): AreaNoteDraft | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const change: AreaNoteDraft = {}
+  for (const field of NOTE_FIELDS) {
+    const said = (value as Record<string, unknown>)[field]
+    if (typeof said === 'string')
+      change[field] = said
+        .replace(/\r\n/g, '\n')
+        .trim()
+        .slice(0, PACE_FIELD_CHARS)
+  }
+  return Object.keys(change).length ? change : undefined
+}
+
+/** A note's fields alone, without when or who */
+const fieldsOf = (note: AreaNoteDraft | undefined): AreaNoteDraft =>
+  Object.fromEntries(
+    NOTE_FIELDS.flatMap((field) =>
+      note?.[field] ? [[field, note[field]]] : []
+    )
+  )
+
+/**
+ * Pace keeps the note of an area as work on it wraps up: the change goes in
+ * at once, and the note says which fields it changed and what they said
+ * before, for you to undo. Unchanged when the change changes nothing, makes
+ * the note too long, or there is no such area.
+ */
+export function paceNote(
+  file: YouFile,
+  id: string,
+  change: AreaNoteDraft,
+  now = new Date(),
+  task?: string
+): { file: YouFile; changed: NoteField[] } {
+  const area = file.areas.find((each) => each.id === id && !each.left)
+  if (!area) return { file, changed: [] }
+  const was = fieldsOf(area.note)
+  const changed = NOTE_FIELDS.filter(
+    (field) => field in change && (change[field] ?? '') !== (was[field] ?? '')
+  )
+  if (!changed.length) return { file, changed }
+  const fields = fieldsOf({ ...was, ...change })
+  if (noteLength(fields) > NOTE_CHARS) return { file, changed: [] }
+  const note: AreaNote | undefined = noteLength(fields)
+    ? {
+        ...fields,
+        at: now.toISOString(),
+        pace: { changed, before: was, ...(task ? { task } : {}) },
+      }
+    : undefined
+  return { file: noteArea(file, id, note), changed }
+}
+
+/** Takes Pace's last change back: the note as it was before it */
+export function undoPaceNote(
+  file: YouFile,
+  id: string,
+  now = new Date()
+): YouFile | undefined {
+  const note = file.areas.find((each) => each.id === id)?.note
+  if (!note?.pace) return undefined
+  const before = fieldsOf(note.pace.before)
+  return noteArea(
+    file,
+    id,
+    noteLength(before) ? { ...before, at: now.toISOString() } : undefined
+  )
 }
 
 /** A note's lines for an AI: "Goal: …", each field that says something */

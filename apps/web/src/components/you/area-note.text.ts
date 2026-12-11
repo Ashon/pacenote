@@ -1,3 +1,4 @@
+import { josa } from '@src/i18n/korean'
 import type { Locale } from '@src/i18n/locale'
 import type { NoteField } from '@src/you/types'
 
@@ -6,8 +7,16 @@ const en = {
   noteFor: (area: string) => `Note for ${area}`,
   /** when: "2 days ago" */
   written: (when: string) => `written ${when}`,
+  /** when: "2 days ago" */
+  paceWrote: (when: string) => `Pace kept it ${when}`,
   empty:
-    'Nothing kept yet. What you write here goes to a new session on a task in this area, so it starts knowing where the project stands.',
+    'Nothing kept yet. What you write here goes to a new session on a task in this area, so it starts knowing where the project stands. Pace keeps it up to date as you wrap up work here.',
+  changed: 'changed',
+  /** fields: ["In progress", "Next"] */
+  paceChanged: (fields: string[]) =>
+    `Pace changed ${fields.join(', ')} as work here wrapped up.`,
+  undo: 'Undo',
+  notUndone: 'Could not undo it. Try again.',
   write: 'Write a note',
   edit: 'Edit',
   hint: 'Keep it short: a new session reads all of it before it starts. Leave a line empty to leave it out.',
@@ -37,8 +46,14 @@ const ko: typeof en = {
   title: '노트',
   noteFor: (area) => `${area} 노트`,
   written: (when) => `${when} 씀`,
+  paceWrote: (when) => `${when} Pace가 고침`,
   empty:
-    '아직 적은 것이 없어요. 여기에 적은 내용은 이 영역의 할 일로 새 세션을 열 때 함께 전달돼서, 세션이 프로젝트 상황을 알고 시작해요.',
+    '아직 적은 것이 없어요. 여기에 적은 내용은 이 영역의 할 일로 새 세션을 열 때 함께 전달돼서, 세션이 프로젝트 상황을 알고 시작해요. 이 영역의 일을 마무리할 때마다 Pace가 고쳐 둬요.',
+  changed: '고침',
+  paceChanged: (fields) =>
+    `이 영역의 일을 마무리하면서 Pace가 ${josa(fields.join(', '), '을/를')} 고쳤어요.`,
+  undo: '되돌리기',
+  notUndone: '되돌리지 못했어요. 다시 시도해 주세요.',
   write: '노트 쓰기',
   edit: '고치기',
   hint: '짧게 적어 주세요. 새 세션이 시작하기 전에 전부 읽어요. 비워 둔 칸은 빠져요.',

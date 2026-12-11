@@ -1,5 +1,6 @@
 import type { Locale } from '@src/i18n/locale'
 import { josa } from '@src/i18n/korean'
+import type { NoteField } from '@src/you/types'
 
 /** Closing a session, and wrapping up the task it worked on */
 const en = {
@@ -21,6 +22,16 @@ const en = {
   closeToo: 'Close the session too',
   cancel: 'Cancel',
   wrapIt: 'Wrap up',
+  noteChange: (area: string) =>
+    `Pace keeps the note on ${area} with this as you wrap up. You can undo it in Areas.`,
+  noteFields: {
+    goal: 'Goal',
+    doing: 'In progress',
+    stuck: 'Stuck',
+    next: 'Next',
+    know: 'Good to know',
+  } satisfies Record<NoteField, string>,
+  noteCleared: '(cleared)',
 }
 
 const ko: typeof en = {
@@ -41,6 +52,16 @@ const ko: typeof en = {
   closeToo: '세션도 닫기',
   cancel: '취소',
   wrapIt: '마무리',
+  noteChange: (area) =>
+    `마무리하면서 Pace가 ${area} 노트를 이렇게 고쳐요. 영역에서 되돌릴 수 있어요.`,
+  noteFields: {
+    goal: '목표',
+    doing: '진행 중',
+    stuck: '막힌 것',
+    next: '다음',
+    know: '알아 둘 것',
+  },
+  noteCleared: '(비움)',
 }
 
 export const text: Record<Locale, typeof en> = { en, ko }

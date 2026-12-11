@@ -11,6 +11,9 @@ import type {
   WorkTool,
 } from '../../../src/tasks/types.js'
 import { changeWork, readWork, workFor } from '../../../src/tasks/work.js'
+import { noteToKeep } from '../../../src/you/note-keep.js'
+import { paceNote } from '../../../src/you/note.js'
+import { readYou } from '../../../src/you/store.js'
 import {
   dueForJudging,
   judge,
@@ -153,7 +156,8 @@ export function taskSessions(
     task: TaskView,
     items: readonly SessionItem[],
     branch: string | undefined,
-    background: boolean
+    background: boolean,
+    note?: Parameters<typeof judgePrompt>[4]
   ) => {
     const pr = await pullRequestOf(task.repo, branch, toolPath())
     const ran = await ownAi.run(
@@ -162,7 +166,7 @@ export function taskSessions(
           ...ownWork(cli),
           opencode: opencodeRun(),
           spent: (usage) => keepSpent(dataDir, 'done', usage),
-          prompt: judgePrompt(task, items, pr),
+          prompt: judgePrompt(task, items, pr, undefined, note),
         }),
       refusalOf,
       { background }
@@ -273,14 +277,22 @@ export function taskSessions(
     items: readonly SessionItem[],
     branch: string | undefined
   ): Promise<SessionWrapDraft> => {
-    const { ran } = await judgeTask(task, items, branch, false)
+    // Pace keeps the note of the task's project in the same answer
+    const kept = noteToKeep(dataDir, task)
+    const { ran } = await judgeTask(task, items, branch, false, kept)
     if ('resting' in ran) return { error: 'resting' }
     if ('error' in ran.result) return { error: ran.result.error }
+    const change = ran.result.note
+    const changed =
+      kept && change ? paceNote(readYou(dataDir), kept.id, change).changed : []
     return {
       done: ran.result.done,
       summary: ran.result.summary ?? '',
       left: ran.result.left ?? [],
       by: CLI_NAMES[ran.by],
+      ...(kept && change && changed.length
+        ? { note: { area: kept.area, changed, change } }
+        : {}),
     }
   }
   return {

@@ -12,20 +12,39 @@ import { text } from './area-note.text'
 /**
  * An area's note, in its open row: where the project stands (goal, in
  * progress, stuck, next) and what is good to know, as you wrote it. A new
- * session on one of its tasks starts with it. onSave is missing where notes
- * cannot be kept (a device whose app is older): the note is read only there.
+ * session on one of its tasks starts with it. Pace keeps it as work in the
+ * area wraps up, and says which lines it changed, for you to undo. onSave is
+ * missing where notes cannot be kept (a device whose app is older): the note
+ * is read only there.
  */
 export function AreaNoteCard({
   area,
   note,
   onSave,
+  onUndo,
 }: {
   area: string
   note: AreaNote | undefined
   onSave?: (note: AreaNoteDraft) => Promise<void>
+  /** Takes Pace's last change back */
+  onUndo?: () => Promise<void>
 }) {
   const t = useText(text)
   const [editing, setEditing] = useState(false)
+  const [undoing, setUndoing] = useState(false)
+  const [undoError, setUndoError] = useState<string>()
+  const pace = note?.pace
+  const undo = async () => {
+    if (!onUndo) return
+    setUndoing(true)
+    setUndoError(undefined)
+    try {
+      await onUndo()
+    } catch {
+      setUndoError(t.notUndone)
+    }
+    setUndoing(false)
+  }
   if (editing && onSave)
     return (
       <NoteForm
@@ -52,7 +71,10 @@ export function AreaNoteCard({
         </h3>
         {note && (
           <span className="text-meta text-muted-foreground">
-            · {t.written(formatRelative(note.at))}
+            ·{' '}
+            {pace
+              ? t.paceWrote(formatRelative(note.at))
+              : t.written(formatRelative(note.at))}
           </span>
         )}
         {onSave && (
@@ -80,6 +102,14 @@ export function AreaNoteCard({
                     </dt>
                     <dd className="whitespace-pre-wrap select-text">
                       {note[field]}
+                      {pace?.changed.includes(field) && (
+                        <span
+                          data-pace-changed
+                          className="ml-1.5 text-meta text-muted-foreground"
+                        >
+                          {t.changed}
+                        </span>
+                      )}
                     </dd>
                   </div>,
                 ]
@@ -89,6 +119,28 @@ export function AreaNoteCard({
       ) : (
         <p className="text-body text-muted-foreground">{t.empty}</p>
       )}
+      {pace && (
+        <div
+          data-pace-note
+          className="flex items-center gap-2 border-t border-border/60 pt-2 text-meta text-muted-foreground"
+        >
+          <span>
+            {t.paceChanged(pace.changed.map((field) => t.fields[field]))}
+          </span>
+          {onUndo && (
+            <Button
+              size="xs"
+              variant="ghost"
+              className="ml-auto"
+              disabled={undoing}
+              onClick={undo}
+            >
+              {t.undo}
+            </Button>
+          )}
+        </div>
+      )}
+      <InlineError error={undoError} />
     </section>
   )
 }

@@ -51,6 +51,10 @@ export function useFixYou() {
           await after(Promise.resolve(view))
         }
       : undefined,
+    /** Takes Pace's last change to a note back; undefined where it cannot */
+    undoNote: bridge?.undoNote
+      ? (id: string) => after(bridge.undoNote!(id))
+      : undefined,
   }
 }
 

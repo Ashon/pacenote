@@ -13,8 +13,11 @@ import {
   NOTE_INTRO,
   noteArea,
   noteLines,
+  noteChangeOf,
   noteOfLines,
+  paceNote,
   repoNote,
+  undoPaceNote,
 } from '../src/you/note.js'
 import { changeYou, countYou, readYou } from '../src/you/store.js'
 import type { AreaNote, AreaRecord, YouFile } from '../src/you/types.js'
@@ -200,5 +203,101 @@ describe("a project's note", () => {
       ((await call('my_work', {})).areas as { hasNote?: boolean }[])[0]?.hasNote
     ).toBe(true)
     expect(readYou(data).areas[0]?.note).toEqual(note)
+
+    // A session closing its task keeps the note with what its work changed
+    const closed = await call('close_task', {
+      task: added[0]!.id,
+      why: 'resolved',
+      note: 'Raised the retry limit',
+      project_note: { doing: '', next: 'Watch refunds for a week' },
+    })
+    expect(closed.projectNote).toEqual({
+      area: 'Payments',
+      changed: ['doing', 'next'],
+    })
+    const kept = readYou(data).areas[0]!.note!
+    expect(kept).toMatchObject({
+      goal: note.goal,
+      next: 'Watch refunds for a week',
+      know: note.know,
+      pace: { changed: ['doing', 'next'], task: added[0]!.id },
+    })
+    expect(kept.doing).toBeUndefined()
+    // Nothing changed: nothing said about the note
+    const again = await call('wrap_up_task', {
+      task: added[0]!.id,
+      wrap_up: 'Raised the retry limit to 5.',
+      project_note: { next: 'Watch refunds for a week' },
+    })
+    expect(again.projectNote).toBeUndefined()
+  })
+})
+
+describe('Pace keeping a note', () => {
+  const now = new Date('2026-12-11T02:00:00.000Z')
+  const file = you([area({ note })])
+
+  it('reads only the fields an answer gives as strings, each kept short', () => {
+    expect(noteChangeOf({ next: ' Ship it ', stuck: 3, other: 'x' })).toEqual({
+      next: 'Ship it',
+    })
+    expect(noteChangeOf({ goal: 'x'.repeat(900) })?.goal).toHaveLength(600)
+    expect(noteChangeOf({})).toBeUndefined()
+    expect(noteChangeOf('next: soon')).toBeUndefined()
+  })
+
+  it('changes the fields at once, says which, and keeps what they said before', () => {
+    const { file: next, changed } = paceNote(
+      file,
+      'a1',
+      { doing: 'Retry limit raised to 5', stuck: 'Waiting on finance' },
+      now,
+      't1'
+    )
+    expect(changed).toEqual(['doing', 'stuck'])
+    expect(next.areas[0]!.note).toEqual({
+      goal: note.goal,
+      doing: 'Retry limit raised to 5',
+      stuck: 'Waiting on finance',
+      know: note.know,
+      at: now.toISOString(),
+      pace: {
+        changed: ['doing', 'stuck'],
+        before: { goal: note.goal, doing: note.doing, know: note.know },
+        task: 't1',
+      },
+    })
+    // Undo: the note as it was, with no mark of Pace
+    expect(undoPaceNote(next, 'a1', now)?.areas[0]!.note).toEqual({
+      goal: note.goal,
+      doing: note.doing,
+      know: note.know,
+      at: now.toISOString(),
+    })
+    // Your own edit is not Pace's to undo
+    expect(undoPaceNote(file, 'a1', now)).toBeUndefined()
+  })
+
+  it('leaves the note alone when nothing changes, it grows too long, or the area is gone', () => {
+    expect(paceNote(file, 'a1', { goal: note.goal }, now)).toEqual({
+      file,
+      changed: [],
+    })
+    expect(
+      paceNote(file, 'a1', { know: 'x'.repeat(NOTE_CHARS) }, now).changed
+    ).toEqual([])
+    expect(paceNote(file, 'nope', { next: 'x' }, now).changed).toEqual([])
+    const left = you([area({ note, left: at })])
+    expect(paceNote(left, 'a1', { next: 'x' }, now).changed).toEqual([])
+  })
+
+  it('starts a note on an area without one, and undoing that clears it', () => {
+    const bare = you([area()])
+    const { file: next } = paceNote(bare, 'a1', { goal: 'Refunds' }, now)
+    expect(next.areas[0]!.note).toMatchObject({
+      goal: 'Refunds',
+      pace: { changed: ['goal'], before: {} },
+    })
+    expect(undoPaceNote(next, 'a1', now)?.areas[0]!.note).toBeUndefined()
   })
 })

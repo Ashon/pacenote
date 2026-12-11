@@ -101,6 +101,7 @@ export function YouPage({ openId }: { openId?: string }) {
         if (area.id === openId) go('#/you')
       }}
       onNote={fix.note && ((note) => fix.note!(area.id, note))}
+      onUndoNote={fix.undoNote && (() => fix.undoNote!(area.id))}
     />
   )
 
@@ -231,6 +232,7 @@ function AreaRow({
   onMerge,
   onLeave,
   onNote,
+  onUndoNote,
 }: {
   area: AreaView
   /** The other areas, to merge it into */
@@ -243,6 +245,7 @@ function AreaRow({
   onLeave: () => void
   /** Keeps its note; missing where notes cannot be kept */
   onNote?: (note: AreaNoteDraft) => Promise<void>
+  onUndoNote?: () => Promise<void>
 }) {
   const t = useText(text)
   const [renaming, setRenaming] = useState(false)
@@ -362,7 +365,12 @@ function AreaRow({
         </div>
         <CollapsibleContent>
           <div className="flex flex-col gap-2 pt-2.5 pl-6">
-            <AreaNoteCard area={area.name} note={area.note} onSave={onNote} />
+            <AreaNoteCard
+              area={area.name}
+              note={area.note}
+              onSave={onNote}
+              onUndo={onUndoNote}
+            />
             <div className="flex flex-col gap-0.5 rounded-xl bg-well px-3.5 py-3">
               {merging && (
                 <Line label={t.mergeInto}>

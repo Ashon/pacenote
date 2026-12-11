@@ -434,6 +434,8 @@ export interface DesktopBridge {
     leave(id: string, left: boolean): Promise<YouView | null>
     /** Keeps an area's note as written; an empty one clears it */
     note(id: string, note: AreaNoteDraft): Promise<YouView | null>
+    /** Takes Pace's last change to an area's note back */
+    undoNote?(id: string): Promise<YouView | null>
   }
   /**
    * Sessions (src/sessions): the Claude Code and Codex sessions on this Mac,
