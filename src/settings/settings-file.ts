@@ -195,11 +195,27 @@ function legacyEnvFile(file: string): string {
  * The settings in the file, by name. Before the file exists, the .env of an
  * earlier version is read instead, so a tool started before the app moved it
  * still finds them. Throws when the file is not valid JSON.
+ *
+ * A file this process may not read counts as holding nothing: a sandbox can
+ * keep the tokens in it from a tool (an MCP server inside opencode's), which
+ * then goes by its environment.
  */
 export function readSettingsValues(file: string): Record<string, string> {
-  if (existsSync(file))
-    return settingsValues(parseSettings(readFileSync(file, 'utf8')))
+  if (existsSync(file)) {
+    const text = readUnlessRefused(file)
+    return text === undefined ? {} : settingsValues(parseSettings(text))
+  }
   return readEnvValues(readEnvFile(legacyEnvFile(file)))
+}
+
+function readUnlessRefused(file: string): string | undefined {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'EPERM' || code === 'EACCES') return undefined
+    throw error
+  }
 }
 
 export function readSettingsText(file: string): string {

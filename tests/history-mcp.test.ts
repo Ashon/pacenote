@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -8,7 +8,9 @@ import { createHistoryServer } from '../src/history/mcp.js'
 import { HistoryReader } from '../src/history/reader.js'
 import { localHistoryServer } from '../src/history/local-server.js'
 import { HistoryStore } from '../src/history/recorder.js'
+import { loadSettings } from '../src/settings/load-settings.js'
 import {
+  readSettingsValues,
   settingsText,
   writeSettingsFile,
 } from '../src/settings/settings-file.js'
@@ -208,5 +210,31 @@ describe('the history server an AI tool launches', () => {
       PACENOTE_DATA_DIR: path.join(home, 'data'),
     })
     expect(result.isError).toBeFalsy()
+  })
+
+  it('starts and goes by its environment when a sandbox keeps the settings file from it', async () => {
+    // opencode's sandbox denies settings.json (Slack tokens), as chmod 000 does
+    const dir = mkdtempSync(path.join(home, 'refused-'))
+    const settingsFile = path.join(dir, 'settings.json')
+    writeSettingsFile(settingsFile, settingsText({ SLACK_BOT_TOKEN: 'xoxb-1' }))
+    writeFileSync(path.join(dir, '.env'), 'TASKS=off\n')
+    chmodSync(settingsFile, 0o000)
+    const env: NodeJS.ProcessEnv = {
+      PACENOTE_HOME: dir,
+      TASKS: 'on',
+      PACENOTE_DATA_DIR: path.join(dir, 'data'),
+    }
+    try {
+      expect(readSettingsValues(settingsFile)).toEqual({})
+      loadSettings(env)
+      expect(env.SLACK_BOT_TOKEN).toBeUndefined()
+      const server = await localHistoryServer({ env, cwd: dir, home: dir })
+      const client = await connectClient(server, 'test')
+      const tasks = await client.callTool({ name: 'my_tasks', arguments: {} })
+      await client.close()
+      expect(tasks.isError).toBeFalsy()
+    } finally {
+      chmodSync(settingsFile, 0o600)
+    }
   })
 })
