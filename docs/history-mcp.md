@@ -49,6 +49,17 @@ env = { ELECTRON_RUN_AS_NODE = "1" }
 The server runs with the app's own Node (`ELECTRON_RUN_AS_NODE=1`), so no Node install is needed, and the tool starts it only
 when it needs it (stdio, no port). Pacenote does not need to be running.
 
+### In a sandboxed tool
+
+A tool that runs its MCP servers in a sandbox, such as opencode in a Seatbelt profile, can keep the settings file
+(`~/.pacenote/settings.json`, which holds the Slack tokens) from the server. The server then starts without it and reads its
+switches from its environment: set `TASKS=on` for the task tools and `HISTORY_SHARE=on` for the run tools there, beside
+`ELECTRON_RUN_AS_NODE=1`. It reads only `tasks*.json`, `tasks-activity.jsonl`, `you.json`, `desktop.json`, `recaps.json`,
+`spent.json` and `runs/` in `~/.pacenote`, and writes only the task files and `you.json` (with their `.tmp` and `.lock`
+files), so the sandbox can allow those and deny the rest. `my_work`, `my_recap` and the session tools also read Claude Code's
+and Codex's session logs (`~/.claude/projects`, `~/.codex/sessions`); a sandbox that denies those gets shorter answers
+from them.
+
 ## Tools
 
 The run tools return Pace's answers to mentions. The task collections the app keeps in the run history stay out: they read
