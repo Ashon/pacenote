@@ -145,7 +145,7 @@ How each of these is enforced is in [Reasoner sandbox](docs/sandbox.md), [Tools]
 
 ## Requirements
 
-- A Mac with Apple silicon and macOS 12 or later. The built-in sandbox needs macOS 15 or later.
+- A Mac with Apple silicon and macOS 13 or later. The built-in sandbox needs macOS 15 or later.
 - Claude Code with a Claude Pro, Max, Team or Enterprise plan, or Codex 0.138 or later with ChatGPT Plus, Pro or
   Business, signed in on that Mac.
 - To gather asks from Slack: Claude Code, with the Slack connector of your claude.ai account, or Codex, with ChatGPT's

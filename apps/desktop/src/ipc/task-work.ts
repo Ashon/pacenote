@@ -411,14 +411,16 @@ export function registerTaskWorkIpc(
       drafting.delete(id)
     }
   })
-  ipc.handle('pacenote:tasks:copy-reply', undefined, (id, reply) => {
+  ipc.handle('pacenote:tasks:copy-reply', undefined, async (id, reply) => {
     if (typeof id !== 'string') return undefined
     const t = localized(text)
     if (typeof reply !== 'string' || !reply.trim())
       return { error: t.emptyReply }
     const task = allTaskViews(dataDir).find((view) => view.id === id)
     if (!task) return { error: t.noSuchTask }
-    clipboard.writeText(reply)
+    // The draft says it was copied only once the clipboard has it
+    const refused = await orError(() => clipboard.writeText(reply))
+    if (refused) return refused
     const at = new Date().toISOString()
     const latest = workFor(readWork(dataDir).entries, id).find(
       (entry) => entry.kind === 'draft'

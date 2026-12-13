@@ -5,7 +5,7 @@ Slack app from steps 1-3 under "From source".
 
 ## Install with Homebrew
 
-The desktop app installs from the Homebrew tap (macOS 12 or later, Apple silicon; Intel Macs are not supported since
+The desktop app installs from the Homebrew tap (macOS 13 or later, Apple silicon; Intel Macs are not supported since
 v0.5.7):
 
 ```sh
@@ -98,5 +98,5 @@ Restart handling:
   the next start without counting as an attempt.
 - At startup it deletes attachment/output temp directories (`PACENOTE_DATA_DIR/attachments/*`) older than 1 hour.
 
-Requirements: Node.js 22.9 or later, pnpm 11, and for the built-in sandbox a Mac with Apple silicon and macOS 15 or later,
+Requirements: Node.js 22.12 or later, pnpm 11, and for the built-in sandbox a Mac with Apple silicon and macOS 15 or later,
 with Xcode to build pacenote-vm (`pnpm sandbox:vm` builds it, then sets the sandbox up).

@@ -2,13 +2,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Desktop } from '../apps/desktop/src/ipc/context.js'
 import type { Ipc, Run } from '../apps/desktop/src/ipc/gate.js'
 import type { TaskView } from '../src/tasks/types.js'
+import { readWork, workFor } from '../src/tasks/work.js'
 import { addTasks } from '../src/tasks/write.js'
 import { tempDir } from './helpers/temp.js'
 
 // The window's Electron side is not here: the handlers are called directly.
-vi.mock('electron', () => ({
-  clipboard: { writeText: vi.fn() },
-  shell: { openExternal: vi.fn(), openPath: vi.fn() },
+// electron resolves from the desktop app only, so the mock names that file.
+const ELECTRON = vi.hoisted(() =>
+  process
+    .getBuiltinModule('node:module')
+    .createRequire(new URL('../apps/desktop/package.json', import.meta.url))
+    .resolve('electron')
+)
+const clipboard = vi.hoisted(() => ({
+  writeText: vi.fn<(text: string) => Promise<void>>(async () => {}),
+}))
+vi.mock(ELECTRON, () => ({
+  clipboard,
+  shell: { openExternal: vi.fn(async () => {}), openPath: vi.fn() },
 }))
 // A session is not opened for real: what it would open is recorded.
 const opened = vi.hoisted(() => [] as { tool: string; folder: string }[])
@@ -143,5 +154,30 @@ describe('a new session Pacenote runs for a task', () => {
     )
     expect(await draft('slack:nope')).toBeNull()
     expect(await draft(undefined)).toBeNull()
+  })
+})
+
+describe('copying a reply to send', () => {
+  const drafts = () =>
+    workFor(readWork(dataDir).entries, task!.id).filter(
+      (entry) => entry.kind === 'draft'
+    )
+
+  it('marks the draft copied once the clipboard has it, not when it refuses', async () => {
+    const copy = channels.get('pacenote:tasks:copy-reply')!
+    // Electron's clipboard writes are promises: one can fail
+    clipboard.writeText.mockRejectedValueOnce(
+      new Error('The clipboard is busy')
+    )
+    expect(await copy(task!.id, 'Looking at it today.')).toEqual({
+      error: 'The clipboard is busy',
+    })
+    expect(drafts()).toEqual([])
+
+    expect(await copy(task!.id, 'Looking at it today.')).toEqual({})
+    expect(clipboard.writeText).toHaveBeenLastCalledWith('Looking at it today.')
+    expect(drafts()).toMatchObject([
+      { text: 'Looking at it today.', copiedAt: expect.any(String) },
+    ])
   })
 })

@@ -11,9 +11,9 @@ cask "pacenote" do
   desc "Gathers what is asked of you into one list, with your own Claude Code or Codex"
   homepage "https://pacenote.dev/"
 
-  # Apple silicon only; Electron 38 and later need macOS 12.
+  # Apple silicon only; Electron 44 and later need macOS 13.
   depends_on arch: :arm64
-  depends_on macos: :monterey
+  depends_on macos: :ventura
 
   app "Pacenote.app"
 

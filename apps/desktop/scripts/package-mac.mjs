@@ -185,6 +185,9 @@ plistSet(infoPlist, {
   CFBundleVersion: version,
   CFBundleShortVersionString: version,
   LSApplicationCategoryType: 'public.app-category.developer-tools',
+  // Electron 44 and later need macOS 13 (Ventura); the cask says the same
+  // (deploy/homebrew/Casks/pacenote.rb)
+  LSMinimumSystemVersion: '13.0',
   // Settings > Devices: macOS asks once before Pacenote looks for your other
   // Macs
   NSLocalNetworkUsageDescription:
