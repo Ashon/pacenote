@@ -1,0 +1,58 @@
+import type { Locale } from '../i18n/locale.js'
+
+const en = {
+  // Why a change to a skill did not happen, as the app shows it
+  badName: (name: string) =>
+    `"${name}" can't be a skill's name: use lower-case letters, digits and - (up to 64).`,
+  nameKept: (name: string) => `You already have a skill named "${name}".`,
+  nameKeptDeleted: (name: string) =>
+    `A deleted skill is named "${name}": bring it back, or pick another name.`,
+  noDescription: 'Say in a line what the skill is for and when to use it.',
+  noSkill: (name: string) => `There is no skill named "${name}".`,
+  renamed: (name: string) =>
+    `SKILL.md has to keep the name "${name}": the tools find it by that name.`,
+  noVersion: (version: number) => `Version ${version} isn't kept anymore.`,
+  notFound: 'That skill is no longer there.',
+  taken: (name: string) =>
+    `A skill of yours named "${name}" is already there, so nothing was linked.`,
+  noFolder: (repo: string) => `${repo} has no folder on this Mac.`,
+  noTool: 'That tool is not on this Mac.',
+  deleted: (name: string) => `"${name}" is deleted: bring it back first.`,
+  linksOutside: (name: string) =>
+    `"${name}" links to files outside its folder, so it wasn't copied: copy those files into the skill's folder first.`,
+  badInput: "That change to a skill can't be made.",
+  // What went wrong with the files, as the app shows it
+  noSkillMd: (where: string) => `${where} has no SKILL.md.`,
+  noAccess: (where: string) => `Pacenote may not read or write ${where}.`,
+  notAFolder: (where: string) => `${where} is a file where a folder should be.`,
+  exists: (where: string) => `${where} is already there.`,
+  filesFailed: "Pacenote couldn't change the skill's files.",
+}
+
+const ko: typeof en = {
+  badName: (name) =>
+    `"${name}"은(는) 스킬 이름으로 쓸 수 없어요: 영문 소문자, 숫자, -만 써 주세요(64자까지).`,
+  nameKept: (name) => `"${name}" 스킬이 이미 있어요.`,
+  nameKeptDeleted: (name) =>
+    `지운 스킬 중에 "${name}"이(가) 있어요: 되살리거나 다른 이름을 골라 주세요.`,
+  noDescription: '스킬이 무엇을 위한 것이고 언제 쓰는지 한 줄로 적어 주세요.',
+  noSkill: (name) => `"${name}" 스킬이 없어요.`,
+  renamed: (name) =>
+    `SKILL.md의 이름은 "${name}"(으)로 두어야 해요: 도구가 그 이름으로 찾아요.`,
+  noVersion: (version) => `${version}번째 판은 더 이상 남아 있지 않아요.`,
+  notFound: '그 스킬이 더 이상 거기 없어요.',
+  taken: (name) => `"${name}"(이)라는 내 스킬이 이미 있어서 연결하지 않았어요.`,
+  noFolder: (repo) => `이 Mac에 ${repo} 폴더가 없어요.`,
+  noTool: '이 Mac에 그 도구가 없어요.',
+  deleted: (name) => `"${name}"은(는) 지운 스킬이에요: 먼저 되살려 주세요.`,
+  linksOutside: (name) =>
+    `"${name}"은(는) 폴더 밖의 파일에 링크돼 있어서 복사하지 않았어요: 그 파일을 먼저 스킬 폴더 안에 넣어 주세요.`,
+  badInput: '스킬을 그렇게 바꿀 수 없어요.',
+  noSkillMd: (where) => `${where}에 SKILL.md가 없어요.`,
+  noAccess: (where) => `Pacenote가 ${where}을(를) 읽거나 쓸 수 없어요.`,
+  notAFolder: (where) => `${where}은(는) 폴더여야 하는데 파일이에요.`,
+  exists: (where) => `${where}이(가) 이미 있어요.`,
+  filesFailed: 'Pacenote가 스킬 파일을 바꾸지 못했어요.',
+}
+
+export const text: Record<Locale, typeof en> = { en, ko }

@@ -44,6 +44,14 @@ import type { BundlesView } from './tasks/bundle-view.js'
 import type { StageRecord, StageRecords } from './tasks/stage.js'
 import type { FromMacMode, FromMacState, MacsView } from './macs/types.js'
 import type {
+  SkillDetail,
+  SkillPlace,
+  SkillScope,
+  SkillState,
+  SkillsView,
+  SkillTool,
+} from './skills/types.js'
+import type {
   CollectionRecord,
   CollectOutcome,
   FolderCheck,
@@ -447,6 +455,57 @@ export interface DesktopBridge {
     note(id: string, note: AreaNoteDraft): Promise<YouView | null>
     /** Takes Pace's last change to an area's note back */
     undoNote?(id: string): Promise<YouView | null>
+  }
+  /**
+   * Skills (src/skills): the skills Pacenote keeps, linked into Claude Code,
+   * Codex and opencode, and your own it could copy in. Window only; each
+   * change answers the view again, or { error } in the app's language.
+   */
+  skills?: {
+    list(): Promise<SkillsView | { error: string }>
+    get(name: string): Promise<SkillDetail | { error: string }>
+    /**
+     * A new skill by hand: text is SKILL.md's body (Pacenote writes the
+     * frontmatter from name and description). It starts as a draft.
+     */
+    create(draft: {
+      name: string
+      description: string
+      text: string
+      scope: SkillScope
+    }): Promise<SkillsView | { error: string }>
+    /** Links a skill for a tool at a place, and keeps it in use */
+    install(
+      name: string,
+      tool: SkillTool,
+      place: SkillPlace
+    ): Promise<SkillsView | { error: string }>
+    /** Takes Pacenote's link out (never a skill of yours) */
+    uninstall(
+      name: string,
+      tool: SkillTool,
+      place: SkillPlace
+    ): Promise<SkillsView | { error: string }>
+    /**
+     * in-use links it again where it was, resting and deleted take its links
+     * out; deleted hides it (why: what you said)
+     */
+    setState(
+      name: string,
+      state: SkillState,
+      why?: string
+    ): Promise<SkillsView | { error: string }>
+    /** Keeps SKILL.md as written: a new version, the last one kept for undo */
+    edit(name: string, text: string): Promise<SkillDetail | { error: string }>
+    /** Goes back to an earlier version (as a new one) */
+    revert(
+      name: string,
+      version: number
+    ): Promise<SkillDetail | { error: string }>
+    /** Copies a skill of yours in (FoundSkill.path); yours stays as it is */
+    import(path: string): Promise<SkillsView | { error: string }>
+    /** Links again what is missing or broken */
+    repair(name: string): Promise<SkillsView | { error: string }>
   }
   /**
    * Sessions (src/sessions): the Claude Code and Codex sessions on this Mac,

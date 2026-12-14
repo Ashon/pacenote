@@ -210,6 +210,24 @@ const bridge = {
     note: (id, note) => ipcRenderer.invoke('pacenote:you:note', id, note),
     undoNote: (id) => ipcRenderer.invoke('pacenote:you:undo-note', id),
   },
+  // Skills: the skills Pacenote keeps and links into your tools
+  skills: {
+    list: () => ipcRenderer.invoke('pacenote:skills:list'),
+    get: (name) => ipcRenderer.invoke('pacenote:skills:get', name),
+    create: (draft) => ipcRenderer.invoke('pacenote:skills:create', draft),
+    install: (name, tool, place) =>
+      ipcRenderer.invoke('pacenote:skills:install', name, tool, place),
+    uninstall: (name, tool, place) =>
+      ipcRenderer.invoke('pacenote:skills:uninstall', name, tool, place),
+    setState: (name, state, why) =>
+      ipcRenderer.invoke('pacenote:skills:set-state', name, state, why),
+    edit: (name, text) =>
+      ipcRenderer.invoke('pacenote:skills:edit', name, text),
+    revert: (name, version) =>
+      ipcRenderer.invoke('pacenote:skills:revert', name, version),
+    import: (path) => ipcRenderer.invoke('pacenote:skills:import', path),
+    repair: (name) => ipcRenderer.invoke('pacenote:skills:repair', name),
+  },
   // Sessions: the sessions on this Mac, opening one, and its log
   sessions: {
     view: () => ipcRenderer.invoke('pacenote:sessions:view'),

@@ -5,6 +5,7 @@ import { registerChangeTools } from './mcp-change.js'
 import { registerCollectionTools } from './mcp-collect.js'
 import { registerTaskPrompts } from './mcp-prompts.js'
 import { registerReadTools } from './mcp-read.js'
+import { registerSkillTools } from '../skills/mcp.js'
 import { registerSortingTools } from './mcp-sorting.js'
 import type { TaskTools } from './mcp-shared.js'
 import { inUserLanguage } from './prompts.js'
@@ -49,8 +50,9 @@ export interface TaskToolsOptions {
 /**
  * Registers the task prompts and tools on a server: the prompts
  * (mcp-prompts.ts), then the tools a collection reads Slack with
- * (mcp-collect.ts), those that change a task (mcp-change.ts) and those that
- * read the user's tasks and work (mcp-read.ts). What they tell the AI in
+ * (mcp-collect.ts), those that change a task (mcp-change.ts), those that
+ * read the user's tasks and work (mcp-read.ts) and their skills
+ * (skills/mcp.ts). What they tell the AI in
  * words is in prompts.ts.
  */
 export function registerTaskTools(
@@ -83,4 +85,5 @@ export function registerTaskTools(
   registerChangeTools(tools)
   registerReadTools(tools)
   registerSortingTools(tools)
+  registerSkillTools(tools)
 }

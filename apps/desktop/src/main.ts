@@ -129,6 +129,7 @@ import { registerSetupIpc } from './ipc/setup.js'
 import { registerTaskWorkIpc } from './ipc/task-work.js'
 import { registerTasksIpc } from './ipc/tasks.js'
 import { registerSessionsIpc } from './ipc/sessions.js'
+import { registerSkillsIpc } from './ipc/skills.js'
 import { registerYouIpc } from './ipc/you.js'
 import { SetupClaim } from './setup-claim.js'
 import { taskSessions } from './task-sessions.js'
@@ -1100,6 +1101,7 @@ function registerIpc(): void {
     historyMcp: paths.historyMcp,
   })
   registerYouIpc(ipc, desktop)
+  registerSkillsIpc(ipc, desktop)
   registerSessionsIpc(ipc, desktop, {
     sessions,
     openSessions,

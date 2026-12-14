@@ -92,6 +92,7 @@ function summaryOf(
     branches: [],
     prompts: [],
     taskRefs: [],
+    skillsUsed: [],
     ...fields,
   }
 }

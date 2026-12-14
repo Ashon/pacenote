@@ -5,13 +5,21 @@ import { codexLogs } from '../../../src/tasks/folders.js'
 import type { WorkTool } from '../../../src/tasks/types.js'
 import { DAY } from '../../../src/time.js'
 import { SingleFlight } from '../../../src/single-flight.js'
+import {
+  addUse,
+  claudeSkill,
+  codexSkills,
+  typedSkills,
+  type SkillUse,
+} from '../../../src/skills/used.js'
 
 /**
  * The Claude Code and Codex sessions on this Mac, from their own logs, as
  * much of each as tells whose work it was: its folder, the git branches it
- * was on, what you typed (not what the tools read or answered), and the tasks
- * it named to Pacenote's task tools. Logs only grow, so each is read once and
- * then from where it was left; a log cut shorter is read again.
+ * was on, what you typed (not what the tools read or answered), the tasks
+ * it named to Pacenote's task tools, and the skills it used. Logs only
+ * grow, so each is read once and then from where it was left; a log cut
+ * shorter is read again.
  */
 
 /** How far back sessions are kept: the last two weeks' */
@@ -38,6 +46,8 @@ export interface SessionSummary {
   prompts: { at?: string; text: string }[]
   /** The tasks it named to Pacenote's task_context or close_task */
   taskRefs: string[]
+  /** The skills it used, oldest first (src/skills/used.ts) */
+  skillsUsed: SkillUse[]
   /** Claude Code: the title you gave it, and the one it made up */
   title?: string
   autoTitle?: string
@@ -123,7 +133,9 @@ function claudeLine(summary: Reading, line: string) {
     !line.includes('"isMeta":true') &&
     // The summary a session goes on from once its context was summed up
     !line.includes('"isCompactSummary":true')
-  const tools = line.includes('"tool_use"') && PACENOTE_TOOL.test(line)
+  const tools =
+    line.includes('"tool_use"') &&
+    (PACENOTE_TOOL.test(line) || line.includes('"name":"Skill"'))
   if (!typed && !tools) return
   let event: {
     type?: string
@@ -136,7 +148,10 @@ function claudeLine(summary: Reading, line: string) {
     return
   }
   if (event.type === 'user') {
-    addPrompt(summary, textOf(event.message?.content), event.timestamp)
+    const said = textOf(event.message?.content)
+    addPrompt(summary, said, event.timestamp)
+    for (const name of typedSkills(said))
+      addUse(summary.skillsUsed, { name, at: event.timestamp, typed: true })
     return
   }
   const content = event.message?.content
@@ -145,13 +160,16 @@ function claudeLine(summary: Reading, line: string) {
     type?: string
     name?: string
     input?: { task?: unknown }
-  }[])
+  }[]) {
+    const skill = claudeSkill(block)
+    if (skill) addUse(summary.skillsUsed, { name: skill, at: event.timestamp })
     if (
       block.type === 'tool_use' &&
       PACENOTE_TOOL.test(String(block.name)) &&
       typeof block.input?.task === 'string'
     )
       summary.taskRefs.push(block.input.task)
+  }
 }
 
 /** One line of a Codex rollout */
@@ -160,7 +178,12 @@ function codexLine(summary: Reading, line: string) {
   const message =
     line.includes('"response_item"') && line.includes('"role":"user"')
   const tools = line.includes('"function_call"') && PACENOTE_TOOL.test(line)
-  if (!meta && !message && !tools) {
+  // A command reading a skill's SKILL.md: Codex has no skill tool
+  const skill =
+    line.includes('SKILL.md') &&
+    line.includes('"response_item"') &&
+    /"type":"(custom_tool_call|function_call|local_shell_call)"/.test(line)
+  if (!meta && !message && !tools && !skill) {
     summary.startedAt ??= field(line, 'timestamp')
     return
   }
@@ -179,6 +202,8 @@ function codexLine(summary: Reading, line: string) {
       content?: unknown
       name?: string
       arguments?: string
+      input?: string
+      action?: unknown
     }
   }
   try {
@@ -189,6 +214,14 @@ function codexLine(summary: Reading, line: string) {
   const payload = event.payload
   summary.startedAt ??= event.timestamp ?? payload?.timestamp
   if (!payload) return
+  if (skill) {
+    const command = [payload.arguments, payload.input, payload.action]
+      .map((part) => (typeof part === 'string' ? part : JSON.stringify(part)))
+      .join(' ')
+    for (const name of codexSkills(command))
+      addUse(summary.skillsUsed, { name, at: event.timestamp })
+    if (!tools) return
+  }
   if (event.type === 'session_meta') {
     summary.session ??= payload.id
     summary.cwd ??= payload.cwd
@@ -292,6 +325,7 @@ export class SessionIndex {
             branches: [],
             prompts: [],
             taskRefs: [],
+            skillsUsed: [],
           },
         }
         this.files.set(file, state)

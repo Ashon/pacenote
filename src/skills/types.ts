@@ -1,0 +1,165 @@
+/**
+ * Skills: work you repeat, written down once as a skill (a folder with a
+ * SKILL.md) that Claude Code, Codex and opencode load. Pacenote keeps the
+ * original in its data folder (skills/<name>) and links it into each tool's
+ * skills folder, for all your work or for an area's repositories. These are
+ * the shapes the desktop app, the screen and the MCP server share.
+ */
+
+/** The tools that load skills */
+export type SkillTool = 'claude' | 'codex' | 'opencode'
+
+export const SKILL_TOOLS: readonly SkillTool[] = ['claude', 'codex', 'opencode']
+
+/**
+ * Where a skill applies: all your work (each tool's own skills folder), or an
+ * area's repositories (the skills folder in each repository's folder)
+ */
+export type SkillScope =
+  | { kind: 'all' }
+  | {
+      kind: 'area'
+      /** The area's id in you.json */
+      area: string
+      /** Its repositories as owner/name */
+      repos: string[]
+    }
+
+/** Where a skill came from */
+export type SkillOrigin =
+  | {
+      kind: 'recap'
+      /** The week's key, as recaps use it */
+      week: string
+      tasks: string[]
+      sessions: { tool: SkillTool; session: string }[]
+    }
+  /** Copied from a skill of yours: the folder it was copied from */
+  | { kind: 'imported'; from: string }
+  | { kind: 'manual' }
+
+/**
+ * draft: not linked anywhere yet; in-use: linked; resting: kept but its
+ * links taken out; deleted: links taken out and hidden, its folder kept for
+ * undo
+ */
+export type SkillState = 'draft' | 'in-use' | 'resting' | 'deleted'
+
+/** Where a link goes: the tool's own folder, or one repository's */
+export type SkillPlace = { kind: 'user' } | { kind: 'repo'; repo: string }
+
+/** A link Pacenote made: the skill's folder linked into a tool's folder */
+export interface SkillInstall {
+  tool: SkillTool
+  place: SkillPlace
+  /** The link's path */
+  path: string
+  at: string
+}
+
+/** One version of a skill, for undo */
+export interface SkillVersion {
+  version: number
+  at: string
+  by: 'you' | 'pace'
+  why?: string
+}
+
+/** A skill as skills.json keeps it */
+export interface SkillRecord {
+  /** Its folder's name and the name the tools see: a-z, 0-9 and - */
+  name: string
+  description: string
+  scope: SkillScope
+  origin: SkillOrigin
+  createdAt: string
+  updatedAt: string
+  /** The version SKILL.md is at; earlier ones in skills/.history/<name> */
+  version: number
+  history: SkillVersion[]
+  state: SkillState
+  deletedAt?: string
+  deletedWhy?: string
+  installs: SkillInstall[]
+}
+
+export interface SkillsFile {
+  version: 1
+  skills: SkillRecord[]
+}
+
+/**
+ * How a place stands for a tool:
+ * linked: our link is there and works;
+ * via-claude: opencode loads it through Claude Code's link (no own link);
+ * missing: should be linked (in use) but is not;
+ * broken: our link is there but its folder is gone or moved;
+ * taken: something of yours with that name is there, so nothing is linked;
+ * no-folder: the repository has no folder on this Mac;
+ * no-tool: the tool is not on this Mac;
+ * off: not linked, as asked
+ */
+export type SkillHealth =
+  | 'linked'
+  | 'via-claude'
+  | 'missing'
+  | 'broken'
+  | 'taken'
+  | 'no-folder'
+  | 'no-tool'
+  | 'off'
+
+export interface SkillPlaceView {
+  tool: SkillTool
+  place: SkillPlace
+  /** Where its link goes (or would go), when there is a folder */
+  path?: string
+  health: SkillHealth
+}
+
+/** A skill as the screen shows it */
+export interface SkillView extends SkillRecord {
+  /** The area's name, for an area's skill */
+  areaName?: string
+  /** Each tool at each place the scope covers */
+  places: SkillPlaceView[]
+}
+
+/** A tool on this Mac and its own skills folder */
+export interface SkillToolView {
+  tool: SkillTool
+  installed: boolean
+  /** Its skills folder for all your work */
+  userDir: string
+}
+
+/** A skill of yours (not Pacenote's) found in a tool's skills folder */
+export interface FoundSkill {
+  name: string
+  description: string
+  /** Its folder */
+  path: string
+  tool: SkillTool
+  /** user: the tool's own folder; else the repository (owner/name) */
+  repo?: string
+  /** Pacenote already keeps a skill by this name */
+  kept: boolean
+}
+
+export interface SkillsView {
+  skills: SkillView[]
+  tools: SkillToolView[]
+  /** Your own skills Pacenote could copy in */
+  found: FoundSkill[]
+  at: string
+}
+
+/** A skill with its SKILL.md, for the detail sheet */
+export interface SkillDetail {
+  skill: SkillView
+  /** SKILL.md as it is now */
+  text: string
+}
+
+/** The name rule the tools share: lower-case letters, digits and -, ≤ 64 */
+export const SKILL_NAME = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/

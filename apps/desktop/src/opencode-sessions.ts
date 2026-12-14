@@ -1,5 +1,10 @@
 import { execFile } from 'node:child_process'
 import { redactSecrets } from '../../../src/broker/redact.js'
+import {
+  addUse,
+  opencodeSkill,
+  type SkillUse,
+} from '../../../src/skills/used.js'
 import type { SessionItem } from '../../../src/tasks/types.js'
 import { stepLine, type Session } from './session-log.js'
 
@@ -24,7 +29,7 @@ interface ListedSession {
 }
 
 /** What `opencode session export` gives, as far as Pacenote reads it */
-interface Exported {
+export interface Exported {
   messages?: {
     type?: string
     text?: string
@@ -167,6 +172,14 @@ export class OpencodeSessions {
     return items.slice(-300)
   }
 
+  /** The skills a session used (src/skills/used.ts), oldest first */
+  async skillsUsed(entry: Session): Promise<SkillUse[] | undefined> {
+    if (!entry.session) return undefined
+    const exported = await this.export(entry.session, entry.cwd)
+    if (!exported) return undefined
+    return exportedSkills(exported)
+  }
+
   private async list(cwd: string): Promise<ListedSession[]> {
     const result = await this.run(
       ['session', 'list', '--format', 'json', '-n', '20'],
@@ -217,4 +230,20 @@ export class OpencodeSessions {
   private now(): number {
     return this.options.now?.() ?? Date.now()
   }
+}
+
+/** The skills an exported opencode session used, oldest first */
+export function exportedSkills(exported: Exported): SkillUse[] {
+  const uses: SkillUse[] = []
+  for (const message of exported.messages ?? []) {
+    if (message.type !== 'assistant') continue
+    const at = message.time?.created
+      ? new Date(message.time.created).toISOString()
+      : undefined
+    for (const part of message.content ?? []) {
+      const name = opencodeSkill(part)
+      if (name) addUse(uses, { name, ...(at ? { at } : {}) })
+    }
+  }
+  return uses
 }
