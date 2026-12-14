@@ -82,6 +82,8 @@ type Route =
       page: 'you'
       /** The area open in its row */
       id?: string
+      /** Skills instead of areas; the skill open, by name */
+      skills?: { name?: string }
     }
   | {
       page: 'recap'
@@ -100,7 +102,8 @@ type Route =
  * the list), #/sessions: the sessions on this Mac, #/sessions/<id>: one
  * session's page, #/sessions/new[/<task>]: starting one, for a task or not,
  * #/recap/<day|week|month>[/<key>]: what you did in a period,
- * #/you: where you contribute, #/you/<id>: one area open in its row, #/bot:
+ * #/you: where you contribute, #/you/<id>: one area open in its row,
+ * #/you/skills: your skills, #/you/skills/<name>: one open over them, #/bot:
  * Pace's status and logs,
  * #/settings: Settings, #/setup: setting Pace up (its wizard), #/start:
  * Todo with Let your AI help over it (a new install's first run took the
@@ -150,6 +153,12 @@ function readRoute(): Route {
       page: 'recap',
       period: (recap[1] as RecapPeriod | undefined) ?? lastPeriod(),
       key: recap[2] ? decodeURIComponent(recap[2]) : undefined,
+    }
+  const skill = /^#\/you\/skills(?:\/([^/?#]+))?(?:[/?#]|$)/.exec(hash)
+  if (skill)
+    return {
+      page: 'you',
+      skills: skill[1] ? { name: decodeURIComponent(skill[1]) } : {},
     }
   const area = /^#\/you\/([^/?#]+)/.exec(hash)?.[1]
   if (area) return { page: 'you', id: decodeURIComponent(area) }
@@ -293,7 +302,7 @@ export default function App() {
                   ) : route.page === 'recap' ? (
                     <RecapPage period={route.period} periodKey={route.key} />
                   ) : route.page === 'you' ? (
-                    <YouPage openId={route.id} />
+                    <YouPage openId={route.id} skills={route.skills} />
                   ) : route.page === 'settings' ? (
                     <SettingsPage />
                   ) : route.page === 'debug' ? (

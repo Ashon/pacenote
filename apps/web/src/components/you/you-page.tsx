@@ -37,6 +37,8 @@ import {
 import { taskHash } from '@/lib/tasks'
 import { Page } from '../page'
 import { AreaNoteCard } from './area-note'
+import { SkillsPage } from './skills-page'
+import { YouTabs } from './you-tabs'
 import { text } from './you-page.text'
 
 /**
@@ -47,7 +49,19 @@ import { text } from './you-page.text'
  * shape the areas here: rename one, take a part out, merge two, or say one is
  * not yours anymore.
  */
-export function YouPage({ openId }: { openId?: string }) {
+export function YouPage({
+  openId,
+  skills,
+}: {
+  openId?: string
+  /** Skills instead of areas, with the one open */
+  skills?: { name?: string }
+}) {
+  if (skills) return <SkillsPage open={skills.name} />
+  return <AreasPage openId={openId} />
+}
+
+function AreasPage({ openId }: { openId?: string }) {
   const t = useText(text)
   const bridge = window.pacenoteDesktop?.you
   const you = useYou()
@@ -175,7 +189,12 @@ export function YouPage({ openId }: { openId?: string }) {
 
 function Intro() {
   const t = useText(text)
-  return <p className="mt-1.5 text-body text-muted-foreground">{t.intro}</p>
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <YouTabs value="areas" />
+      <p className="text-body text-muted-foreground">{t.intro}</p>
+    </div>
+  )
 }
 
 /** How many areas there were last time: the skeleton's rows */

@@ -3,6 +3,7 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -5272,6 +5273,74 @@ else fail('unexpected: ' + args.join(' '))
       ],
     })
   }, 120_000)
+
+  it('keeps a skill you write by hand and links it into Claude Code with its switch, and out again', async () => {
+    world = await World.create([])
+    // Claude Code is on this Mac: its own folder in the home
+    mkdirSync(path.join(world.root, '.claude'), { recursive: true })
+    const link = path.join(world.root, '.claude', 'skills', 'bump-deps')
+    const page = await launch(world)
+    await page.evaluate("window.location.hash = '#/you/skills'")
+
+    // None yet: where they will come from, and how to start one now
+    await page.getByRole('heading', { name: 'Skills' }).waitFor()
+    await page.getByText('Pacenote suggests skills from your recaps.').waitFor()
+    await page.getByRole('button', { name: 'New skill' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New skill' })
+    await dialog.getByLabel('Name').fill('bump-deps')
+    await dialog
+      .getByLabel('Description')
+      .fill('Take the Dependabot PRs onto main. Use when asked to bump deps.')
+    await dialog
+      .getByLabel('Steps')
+      .fill('1. List the open PRs.\n2. Merge them onto main.')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+
+    // It opens in its sheet, a draft linked nowhere; closed, it is a row.
+    const sheet = page.getByRole('dialog', { name: 'bump-deps' })
+    await sheet.getByRole('textbox', { name: 'SKILL.md' }).waitFor()
+    expect(
+      await sheet.getByRole('textbox', { name: 'SKILL.md' }).inputValue()
+    ).toContain('Merge them onto main')
+    await settled(page)
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-sheet.png'),
+    })
+    // An edit not saved yet stays when the sheet closes, until thrown away.
+    const file = sheet.getByRole('textbox', { name: 'SKILL.md' })
+    await file.fill(`${await file.inputValue()}\n3. Push main.`)
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await sheet.waitFor({ state: 'detached' })
+    const row = page.locator('[data-skill-row="bump-deps"]')
+    await row.getByRole('link', { name: 'bump-deps' }).click()
+    expect(await file.inputValue()).toContain('3. Push main.')
+    await sheet.getByText('Not saved yet').waitFor()
+    await sheet.getByRole('button', { name: 'Throw away' }).click()
+    expect(await file.inputValue()).not.toContain('3. Push main.')
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await sheet.waitFor({ state: 'detached' })
+    await row.getByText('Draft').waitFor()
+
+    // Claude Code's switch links it into ~/.claude/skills, and it is in use.
+    const claude = row.getByRole('switch', {
+      name: 'Claude Code for bump-deps',
+    })
+    await claude.click()
+    await row.getByText('In use').waitFor()
+    await expect
+      .poll(() => existsSync(link) && lstatSync(link).isSymbolicLink())
+      .toBe(true)
+    expect(existsSync(path.join(link, 'SKILL.md'))).toBe(true)
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-list.png'),
+    })
+
+    // Off again: the link goes; the skill stays.
+    await claude.click()
+    await expect.poll(() => existsSync(link)).toBe(false)
+    await expect.poll(() => claude.getAttribute('aria-checked')).toBe('false')
+    await row.waitFor()
+  })
 
   it('recaps a week and a day from your tasks and commits, writes it up on a click, and copies it', async () => {
     world = await World.create([
