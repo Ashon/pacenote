@@ -1,6 +1,5 @@
-import { closeSync, mkdirSync, openSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { readJson, writeJson } from '../json-file.js'
+import { readJson, withFileLock, writeJson } from '../json-file.js'
 import { cleanStages, type StageRecord, type StageRecords } from './stage.js'
 import type {
   TaskDecision,
@@ -59,37 +58,12 @@ export function readTasks(dataDir: string): TasksFile {
   }
 }
 
-/** A lock this old was left by a process that ended while holding it */
-const STALE_LOCK_MS = 10_000
-const pause = (ms: number) =>
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
-
 /**
- * Runs change holding tasks.json's lock. Each AI tool session runs an MCP
- * server of its own, and the desktop app closes tasks too, so whatever reads
- * tasks.json to change it does so under the lock, and two changes at once
- * never undo each other.
+ * Runs change holding tasks.json's lock (withFileLock): the MCP servers and
+ * the desktop app close tasks too
  */
 export function withTasksLock<T>(dataDir: string, change: () => T): T {
-  mkdirSync(dataDir, { recursive: true })
-  const lock = path.join(dataDir, `${TASKS_FILE}.lock`)
-  for (;;) {
-    try {
-      closeSync(openSync(lock, 'wx'))
-      break
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      const held = statSync(lock, { throwIfNoEntry: false })?.mtimeMs
-      if (held !== undefined && Date.now() - held > STALE_LOCK_MS)
-        rmSync(lock, { force: true })
-      else pause(20)
-    }
-  }
-  try {
-    return change()
-  } finally {
-    rmSync(lock, { force: true })
-  }
+  return withFileLock(path.join(dataDir, TASKS_FILE), change)
 }
 
 export function writeTasks(dataDir: string, tasks: TasksFile): void {
