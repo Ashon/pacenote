@@ -78,6 +78,7 @@ describe('your Macs', () => {
       cooldownMs: timing.cooldownMs,
       log: () => undefined,
       port: 0,
+      host: '127.0.0.1',
       bonjour: false,
       tickMs: 50,
     })
@@ -173,6 +174,7 @@ describe('your Macs', () => {
       onAnswer: () => undefined,
       log: () => undefined,
       port: 0,
+      host: '127.0.0.1',
       bonjour: false,
     })
     running.push(macs)
@@ -279,6 +281,7 @@ describe('your Macs', () => {
       onAnswer: () => undefined,
       log: () => undefined,
       port: 0,
+      host: '127.0.0.1',
       bonjour: false,
       tickMs: 50,
     })

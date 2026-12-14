@@ -133,6 +133,13 @@ interface MacsOptions {
   log: (message: string) => void
   /** 0 takes any free port (tests); MACS_PORT otherwise */
   port?: number
+  /**
+   * The address to listen on: every one (::) unless told. Tests listen on
+   * 127.0.0.1, where they dial: a port free on :: may still be taken on
+   * 127.0.0.1 by another program, which then gets the dial (macOS lets a
+   * wildcard and a specific address share a port).
+   */
+  host?: string
   /** Look on the network with Bonjour (off in tests, which add addresses) */
   bonjour?: boolean
   now?: () => number
@@ -813,14 +820,15 @@ export class Macs extends EventEmitter<{
       })
     })
     const wanted = this.options.port ?? MACS_PORT
+    const host = this.options.host ?? '::'
     this.port = await new Promise<number>((resolve, reject) => {
       const onError = (err: NodeJS.ErrnoException) => {
         // Taken by something else: any free port, which Bonjour tells
-        if (err.code === 'EADDRINUSE' && wanted !== 0) server.listen(0, '::')
+        if (err.code === 'EADDRINUSE' && wanted !== 0) server.listen(0, host)
         else reject(err)
       }
       server.on('error', onError)
-      server.listen(wanted, '::', () => {
+      server.listen(wanted, host, () => {
         server.off('error', onError)
         const bound = server.address()
         resolve(typeof bound === 'object' && bound ? bound.port : wanted)

@@ -74,6 +74,7 @@ describe('setting up a new Mac from one already set up', () => {
       setupPayload: () => payload,
       log: () => undefined,
       port: 0,
+      host: '127.0.0.1',
       bonjour: false,
       tickMs: 50,
     })
@@ -195,6 +196,7 @@ describe('setting up a new Mac from one already set up', () => {
       setupPayload: () => ({ values }),
       log: () => undefined,
       port: 0,
+      host: '127.0.0.1',
       bonjour: false,
       tickMs: 50,
     })

@@ -339,6 +339,7 @@ describe('your Todo between two Macs', () => {
       onAnswer: () => undefined,
       log: () => undefined,
       port: 0,
+      host: '127.0.0.1',
       bonjour: false,
       tickMs: 50,
     })

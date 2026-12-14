@@ -103,6 +103,7 @@ describe('your devices and your Macs', () => {
       }),
       log: () => undefined,
       port: 0,
+      host: '127.0.0.1',
       bonjour: false,
       tickMs: 50,
     })
