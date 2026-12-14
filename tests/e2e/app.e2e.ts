@@ -32,6 +32,7 @@ import { allTaskViews, decide, readTasks } from '../../src/tasks/store.js'
 import { addWork } from '../../src/tasks/work.js'
 import { addTasks, closeTask } from '../../src/tasks/write.js'
 import { withHub } from './support/hub.js'
+import { DRAFT_RULE, seedRepeatedWork } from './support/repeats.js'
 import { eventually, REPO } from './support/processes.js'
 import * as vm from './support/vm.js'
 import { vmUnsupported } from '../../src/sandbox/vm.js'
@@ -5340,6 +5341,108 @@ else fail('unexpected: ' + args.join(' '))
     await expect.poll(() => existsSync(link)).toBe(false)
     await expect.poll(() => claude.getAttribute('aria-checked')).toBe('false')
     await row.waitFor()
+  })
+
+  it("suggests a skill from the week's repeated work, drafts it with your AI on a click, and keeps it once saved", async () => {
+    world = await World.create([])
+    const { home, root } = world
+    mkdirSync(path.join(root, '.claude'), { recursive: true })
+    const checkout = path.join(root, 'git', 'payments')
+    mkdirSync(checkout, { recursive: true })
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: checkout })
+    execFileSync(
+      'git',
+      ['remote', 'add', 'origin', 'https://github.com/Ashon/payments.git'],
+      { cwd: checkout }
+    )
+    saveRepo(home, 'Ashon/payments', checkout)
+    // Three release-notes tasks this week, each with a session of like steps
+    const { sessions } = seedRepeatedWork({
+      root,
+      dataDir: home,
+      cwd: checkout,
+      now: Date.now(),
+    })
+    world.script([DRAFT_RULE])
+    const page = await launch(world, {
+      settings: ['TASKS=on', 'TASKS_LINK_SESSIONS=on'],
+      env: { FAKE_CLAUDE_DIR: world.claudeDir },
+    })
+    await page.evaluate("window.location.hash = '#/recap/week'")
+
+    // At the recap's end: the work you repeated, and what each time did
+    const card = page.getByRole('region', { name: 'Repeated work' })
+    await card.getByText(/^Each time:/).waitFor({ timeout: 30_000 })
+    await card.getByText(/^Evidence:/).click()
+    const session = card.locator(`[data-evidence-session="${sessions[0]}"]`)
+    await session.waitFor()
+
+    // Each session's steps, the ones they share marked
+    await session.getByText('pnpm check').waitFor()
+    await card.getByText('Write release notes', { exact: true }).waitFor()
+    await card.getByText(/^4 times in/).waitFor()
+    // One session is other work: struck out, left out of the draft, and the
+    // work still counts three times.
+    await session.getByRole('button', { name: /is not the same work/ }).click()
+    await session
+      .getByText('Not the same work: left out of the draft')
+      .waitFor()
+    await card.getByText(/^3 times in/).waitFor()
+    await session.getByRole('button', { name: 'Undo' }).waitFor()
+    await card.scrollIntoViewIfNeeded()
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-repeated.png'),
+    })
+
+    // Make it a skill: your AI drafts it; names and channels are taken out.
+    await card.getByRole('button', { name: 'Make it a skill' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Make it a skill' })
+    const file = sheet.getByRole('textbox', { name: 'SKILL.md' })
+    await file.waitFor({ timeout: 30_000 })
+    expect(await file.inputValue()).toContain('name: release-notes')
+    expect(await file.inputValue()).not.toContain('mina')
+    const person = sheet.locator('[data-taken-out="person"]')
+    await person.getByText('mina', { exact: true }).waitFor()
+    await sheet
+      .locator('[data-taken-out="channel"]')
+      .getByText('#payments')
+      .waitFor()
+    await sheet
+      .locator('[data-draft-line]')
+      .filter({ hasText: 'Run pnpm check.' })
+      .getByText('All 3 sessions')
+      .waitFor()
+    await settled(page)
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-draft.png'),
+    })
+    // A name put back goes back where it was taken from.
+    await person.getByRole('button', { name: 'Put back' }).click()
+    expect(await file.inputValue()).toContain('ask mina')
+
+    // Saved, it is a draft skill; its switches put it in your tools.
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click()
+    const saved = sheet.locator('[data-saved-skill="release-notes"]')
+    await saved.waitFor()
+    const claude = saved.getByRole('switch', {
+      name: 'Claude Code for release-notes',
+    })
+    await claude.click()
+    await expect.poll(() => claude.getAttribute('aria-checked')).toBe('true')
+    // For this project: linked into its checkout, not your home
+    expect(
+      lstatSync(
+        path.join(checkout, '.claude', 'skills', 'release-notes')
+      ).isSymbolicLink()
+    ).toBe(true)
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    // The suggestion was made: the card goes.
+    await expect.poll(() => card.count()).toBe(0)
+    await page.evaluate("window.location.hash = '#/you/skills'")
+    await page
+      .locator('[data-skill-row="release-notes"]')
+      .getByText('In use')
+      .waitFor()
   })
 
   it('recaps a week and a day from your tasks and commits, writes it up on a click, and copies it', async () => {

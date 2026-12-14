@@ -181,8 +181,9 @@ function Intro() {
 }
 
 /** The tools on this Mac, the ones a skill can be linked into */
-const installedTools = (tools: { tool: SkillTool; installed: boolean }[]) =>
-  new Set(tools.filter((tool) => tool.installed).map((tool) => tool.tool))
+export const installedTools = (
+  tools: { tool: SkillTool; installed: boolean }[]
+) => new Set(tools.filter((tool) => tool.installed).map((tool) => tool.tool))
 
 /** What a tool's switch says beside it */
 type ToolNoteKind = 'broken' | 'missing' | 'taken' | 'no-folder' | 'via-claude'
@@ -328,7 +329,7 @@ function SkillRow({
 }
 
 /** Each tool on this Mac with its switch and how it has the skill */
-function ToolLine({
+export function ToolLine({
   skill,
   installed,
   onError,
