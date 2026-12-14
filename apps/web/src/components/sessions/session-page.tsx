@@ -19,6 +19,7 @@ import { usePhone } from '@/lib/phone'
 import { parseOtherId } from '@/lib/session-rows'
 import { useSessionTalk } from '@/lib/sessions'
 import { cn } from '@/lib/utils'
+import { sessionSkillsOf } from '@/lib/skill-use'
 import { MadeChip, type OpenMade } from './made-card'
 import { NowItem, SentItems, TalkItems } from './session-items'
 import { StateMark, toolWhere, whereName } from './session-open'
@@ -27,6 +28,7 @@ import { SessionEnd } from './session-wrap'
 import { text as listText } from './sessions-page.text'
 import { AskCard } from './session-ask'
 import { Bar, Elsewhere, SessionButtons, SessionMenu } from './session-bar'
+import { SessionSkillLines } from './session-skills'
 import { Composer } from './session-composer'
 import { PlanBar } from './session-plan'
 
@@ -272,6 +274,7 @@ export function SessionPage({ id }: { id: string }) {
             )}
             {!!talk.made?.length && <MadeChip made={talk.made} open={open} />}
           </p>
+          <SessionSkillLines skills={sessionSkillsOf(talk)} />
           {items.length > 0 || live?.busy || workingThere || sent.length ? (
             <ol
               aria-label={row.title}

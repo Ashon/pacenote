@@ -17,6 +17,13 @@ import {
 import { InlineError } from '@/components/ui/inline-error'
 import { useText } from '@/lib/i18n'
 import { useSessionActions } from '@/lib/sessions'
+import { sessionSkillsOf } from '@/lib/skill-use'
+import {
+  feedbackOf,
+  feedbackStart,
+  SkillFeedbackBlock,
+  type FeedbackDraft,
+} from './session-skills'
 import { text } from './session-wrap.text'
 
 /**
@@ -119,6 +126,7 @@ export function WrapUpDialog({
   const [summary, setSummary] = useState<string>()
   const [keep, setKeep] = useState<ReadonlySet<string>>(new Set())
   const [closeToo, setCloseToo] = useState(true)
+  const [feedback, setFeedback] = useState<Record<string, FeedbackDraft>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const id = useId()
@@ -129,6 +137,7 @@ export function WrapUpDialog({
     setSummary(undefined)
     setKeep(new Set())
     setCloseToo(true)
+    setFeedback({})
     setError(undefined)
     void onDraft().then((result) => {
       if (gone) return
@@ -139,6 +148,7 @@ export function WrapUpDialog({
       } else {
         setSummary((current) => current ?? result.summary)
         setKeep(new Set(result.left))
+        setFeedback(feedbackStart(sessionSkillsOf(result)))
       }
     })
     return () => {
@@ -155,9 +165,12 @@ export function WrapUpDialog({
       else next.add(item)
       return next
     })
+  const skills = sessionSkillsOf(read)
+  const said = feedbackOf(feedback)
   const wrap = async () => {
     setBusy(true)
     const failed = await onWrapUp({
+      ...(said.length > 0 && { feedback: said }),
       summary: summary ?? '',
       keep: (read?.left ?? []).filter((item) => keep.has(item)),
       close: closable && closeToo,
@@ -245,6 +258,13 @@ export function WrapUpDialog({
             {t.closeToo}
           </label>
         )}
+        <SkillFeedbackBlock
+          skills={skills}
+          drafts={feedback}
+          onChange={(name, draft) =>
+            setFeedback((was) => ({ ...was, [name]: draft }))
+          }
+        />
         <InlineError error={error} />
         <div className="flex justify-end gap-2">
           <DialogClose asChild>

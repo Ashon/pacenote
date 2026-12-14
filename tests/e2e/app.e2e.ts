@@ -33,6 +33,7 @@ import { addWork } from '../../src/tasks/work.js'
 import { addTasks, closeTask } from '../../src/tasks/write.js'
 import { withHub } from './support/hub.js'
 import { DRAFT_RULE, seedRepeatedWork } from './support/repeats.js'
+import { seedSkillUse } from './support/skill-uses.js'
 import { eventually, REPO } from './support/processes.js'
 import * as vm from './support/vm.js'
 import { vmUnsupported } from '../../src/sandbox/vm.js'
@@ -3659,6 +3660,113 @@ else fail('unexpected: ' + args.join(' '))
       path: path.join(REPO, 'test-results/overview-tokens.png'),
     })
   }, 120_000)
+
+  it('offers a skill that fits a task to its new session, shows how the session used it, asks if it helped at Wrap up, and lists the use on the skill', async () => {
+    world = await World.create([
+      {
+        match: "finished the user's task",
+        answer: JSON.stringify({
+          done: true,
+          summary: 'Wrote the release notes for v2.0.',
+          left: [],
+        }),
+      },
+    ])
+    const { home, root } = world
+    const checkout = path.join(root, 'git', 'payments')
+    mkdirSync(checkout, { recursive: true })
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: checkout })
+    execFileSync(
+      'git',
+      ['remote', 'add', 'origin', 'https://github.com/Ashon/payments.git'],
+      { cwd: checkout }
+    )
+    saveRepo(home, 'Ashon/payments', realpathSync(checkout))
+    const { skill, task } = seedSkillUse({
+      home: root,
+      dataDir: home,
+      now: Date.now(),
+    })
+    const page = await launch(world, {
+      settings: ['TASKS=on', 'TASKS_LINK_SESSIONS=on'],
+      env: { FAKE_CLAUDE_DIR: world.claudeDir },
+    })
+    await page.evaluate(
+      `window.location.hash = '#/sessions/new/${encodeURIComponent(task)}'`
+    )
+
+    // The new session names the skill that fits; it can be left out of
+    // this one, and taken back
+    const offered = page.locator(`[data-offered-skill="${skill}"]`)
+    await offered.waitFor({ timeout: 30_000 })
+    await offered.getByText(/^Fits/).waitFor()
+    const line = page.locator('[data-skill-line]')
+    expect(await line.textContent()).toContain(
+      `Pacenote skills that fit this task: ${skill} (v1)`
+    )
+    await offered
+      .getByRole('button', { name: `Leave ${skill} out of this session` })
+      .click()
+    await offered.getByText('Left out of this session').waitFor()
+    expect(await line.count()).toBe(0)
+    await offered.getByRole('button', { name: 'Use it' }).click()
+    await line.waitFor()
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-offered.png'),
+    })
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+
+    // The session loads it and follows two of its four steps
+    await page
+      .getByText(`I followed the ${skill} skill`, { exact: false })
+      .first()
+      .waitFor({ timeout: 30_000 })
+    const used = page.locator(`[data-session-skill="${skill}"]`)
+    await used.getByText('Followed 2 of 4 steps').waitFor({ timeout: 40_000 })
+    await used.getByText(/^Skipped step 3/).waitFor()
+    // What you add after it ran is a step it did not have
+    await page
+      .getByRole('textbox', { name: 'Message' })
+      .fill('Also tag the release')
+    await page.keyboard.press('Meta+Enter')
+    await used.getByText(/step added: Also tag the release/).waitFor({
+      timeout: 60_000,
+    })
+    await page
+      .locator('header', { has: page.locator('[data-page-title]') })
+      .screenshot({
+        path: path.join(REPO, 'test-results/skills-session.png'),
+      })
+
+    // Wrap up asks if it helped, with what the session did differently
+    await page.getByRole('button', { name: 'Wrap up', exact: true }).click()
+    const wrap = page.getByRole('dialog', { name: 'Wrap up this task' })
+    const feedback = wrap.locator(`[data-skill-feedback="${skill}"]`)
+    await feedback.waitFor({ timeout: 30_000 })
+    await feedback.getByRole('button', { name: 'Helped' }).click()
+    await feedback
+      .getByRole('textbox', { name: `What was missing from ${skill}` })
+      .fill('The tag step')
+    expect(
+      await feedback
+        .getByRole('checkbox', { name: /You added: Also tag the release/ })
+        .isChecked()
+    ).toBe(true)
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-wrap-up.png'),
+    })
+    await wrap.getByRole('button', { name: 'Wrap up', exact: true }).click()
+    await wrap.waitFor({ state: 'detached' })
+
+    // On the skill: the session that used it, and that it helped
+    await page.evaluate(`window.location.hash = '#/you/skills/${skill}'`)
+    const use = page.locator('[data-skill-use]').first()
+    await use.waitFor({ timeout: 30_000 })
+    await use.getByText('Write the release notes for v2.0').waitFor()
+    await use.getByText(/followed 2\/4 steps/).waitFor()
+    await use.locator('[data-helped="true"]').waitFor()
+    await page.locator('[data-skill-summary]').waitFor()
+  }, 180_000)
 
   it("starts a task's session in Pacenote from Todo's Continue: the task written in, its folder, then its page, and wraps it up", async () => {
     world = await World.create([

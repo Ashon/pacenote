@@ -9,12 +9,13 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ChevronRight,
   FolderOpen,
+  Sparkles,
   History,
   Pencil,
   Play,
   ScanEye,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineError } from '@/components/ui/inline-error'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -32,6 +33,7 @@ import {
   useShowSessions,
   useStartSession,
 } from '@/lib/sessions'
+import { offeredOf, skillLine } from '@/lib/skill-use'
 import { readStored, writeStored } from '@/lib/storage'
 import { taskDetailQuery } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
@@ -91,6 +93,8 @@ export function NewSessionPage({
   const [choosing, setChoosing] = useState(false)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string>()
+  // The skills Pacenote offers (H13), and the ones you left out of this one
+  const [left, setLeft] = useState<string[]>([])
 
   // What the task's draft says, until you change it
   const drafted = draft.data
@@ -141,6 +145,10 @@ export function NewSessionPage({
     Boolean(folder && said.trim()) &&
     view?.on !== false &&
     (tool !== 'codex' || Boolean(tools?.codex.ready))
+  const offered = offeredOf(drafted).filter((skill) =>
+    skill.tools.includes(tool)
+  )
+  const kept = offered.filter((skill) => !left.includes(skill.name))
   const pick = (chosen: HostTool) => {
     setPicked(chosen)
     writeStored(TOOL_KEY, chosen)
@@ -156,6 +164,7 @@ export function NewSessionPage({
       message: said,
       mode: tool === 'codex' ? codexMode : mode,
       ...(drafted?.marker && { marker: drafted.marker }),
+      ...(offered.length > 0 && { skills: kept.map((skill) => skill.name) }),
     })
     setStarting(false)
     if (result.id)
@@ -269,11 +278,74 @@ export function NewSessionPage({
               {folder ? t.change : t.choose}
             </Button>
           </dd>
+          {offered.map((skill, i) => {
+            const out = left.includes(skill.name)
+            return (
+              <Fragment key={skill.name}>
+                <dt className="text-muted-foreground">
+                  {i === 0 ? t.skill : ''}
+                </dt>
+                <dd
+                  data-offered-skill={skill.name}
+                  data-left-out={out || undefined}
+                  className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1"
+                >
+                  <Sparkles
+                    aria-hidden="true"
+                    className={cn(
+                      'size-4 shrink-0',
+                      out ? 'text-muted-foreground' : 'text-primary'
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      'font-mono',
+                      out && 'text-muted-foreground line-through'
+                    )}
+                  >
+                    {skill.name}
+                  </span>
+                  <span className="text-meta text-muted-foreground">
+                    v{skill.version}
+                  </span>
+                  <span className="text-meta text-muted-foreground">
+                    {out
+                      ? t.leftOut
+                      : `${skill.why} · ${t.skillUses(skill.uses30)}`}
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    className="ml-auto text-muted-foreground"
+                    aria-label={out ? undefined : t.leaveOutFor(skill.name)}
+                    onClick={() =>
+                      setLeft((now) =>
+                        out
+                          ? now.filter((name) => name !== skill.name)
+                          : [...now, skill.name]
+                      )
+                    }
+                  >
+                    {out ? t.useIt : t.leaveOut}
+                  </Button>
+                </dd>
+              </Fragment>
+            )
+          })}
         </dl>
 
         <form onSubmit={submit} className="mt-4">
           <div className="rounded-[14px] border border-input bg-background focus-within:ring-[3px] focus-within:ring-ring/40">
             {asCards && <HandedPreview message={written} tool={by} />}
+            {kept.length > 0 && (
+              <p
+                data-skill-line
+                className="mx-2.5 mt-2.5 rounded-[10px] bg-well px-3 py-2 text-body"
+              >
+                {skillLine(kept)}
+              </p>
+            )}
             <textarea
               aria-label={asCards ? t.note : t.message}
               value={asCards ? note : said}

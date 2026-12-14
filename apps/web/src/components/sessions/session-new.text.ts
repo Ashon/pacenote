@@ -27,6 +27,17 @@ const en = {
   folder: 'Folder',
   noFolder: 'No folder yet',
   change: 'Change',
+  skill: 'Skill',
+  skillUses: (n: number) =>
+    n === 0
+      ? 'not used in 30 days'
+      : n === 1
+        ? 'used once in 30 days'
+        : `used ${n} times in 30 days`,
+  leaveOut: 'Leave out',
+  leaveOutFor: (name: string) => `Leave ${name} out of this session`,
+  leftOut: 'Left out of this session',
+  useIt: 'Use it',
   choose: 'Choose a folder',
   useFolder: 'Use this folder',
   message: 'First message',
@@ -69,6 +80,12 @@ const ko: typeof en = {
   folder: '폴더',
   noFolder: '아직 폴더가 없어요',
   change: '바꾸기',
+  skill: '스킬',
+  skillUses: (n) => (n === 0 ? '30일 동안 안 씀' : `30일 동안 ${n}번 씀`),
+  leaveOut: '빼기',
+  leaveOutFor: (name) => `이 세션에서 ${name} 빼기`,
+  leftOut: '이 세션에서는 뺐어요',
+  useIt: '쓰기',
   choose: '폴더 선택',
   useFolder: '이 폴더 쓰기',
   message: '첫 메시지',

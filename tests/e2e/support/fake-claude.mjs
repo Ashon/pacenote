@@ -223,6 +223,39 @@ if (args.includes('--permission-prompt-tool')) {
       done()
       return
     }
+    // A task handed over with a skill named to it: it loads the skill and
+    // does two of its steps (git log, pnpm check), as seedSkillUse's skill says
+    const skill =
+      /Pacenote skills that fit this task: ([a-z0-9-]+) \(v\d+\)/.exec(
+        said
+      )?.[1]
+    if (skill) {
+      const step = (name, input) => {
+        const id = `toolu_${turns}_${randomUUID().slice(0, 4)}`
+        const block = { type: 'tool_use', id, name, input }
+        log({
+          type: 'assistant',
+          message: { role: 'assistant', content: [block] },
+        })
+        out({ type: 'assistant', message: { content: [block] } })
+        const result = { type: 'tool_result', tool_use_id: id, content: 'ok' }
+        log({ type: 'user', message: { role: 'user', content: [result] } })
+        out({ type: 'user', message: { content: [result] } })
+      }
+      step('Skill', { skill })
+      step('Bash', { command: 'git log --oneline -5' })
+      step('Bash', { command: 'pnpm check' })
+      const content = [
+        {
+          type: 'text',
+          text: `I followed the ${skill} skill: the log is read and the check passes.`,
+        },
+      ]
+      log({ type: 'assistant', message: { role: 'assistant', content } })
+      out({ type: 'assistant', message: { content } })
+      done()
+      return
+    }
     // A task handed over: its plan, then it waits for you
     if (said.startsWith('You are taking over a task from Pacenote')) {
       const title = /<task [^>]*>\n(.*)/.exec(said)?.[1] ?? 'the task'

@@ -45,6 +45,7 @@ import { useChangeSkills, useSkill, useSkills } from '@/lib/skills'
 import { cn, go } from '@/lib/utils'
 import { useYou } from '@/lib/you'
 import { Page } from '../page'
+import { UsedInSessions, usesText } from './skill-uses'
 import { text } from './skills-page.text'
 import { YouTabs } from './you-tabs'
 
@@ -271,6 +272,7 @@ function SkillRow({
   onDelete: () => void
 }) {
   const t = useText(text)
+  const u = useText(usesText)
   const change = useChangeSkills()
   return (
     <li data-skill-row={skill.name} className="border-t border-border py-3.5">
@@ -288,6 +290,11 @@ function SkillRow({
             </a>
             <ScopeChip skill={skill} />
             <StatePill skill={skill} />
+            {skill.uses30 > 0 && (
+              <span data-uses30 className="text-meta text-muted-foreground">
+                {u.uses30(skill.uses30)}
+              </span>
+            )}
           </div>
           <p className="mt-1 line-clamp-2 text-meta text-muted-foreground">
             {skill.description}
@@ -722,6 +729,7 @@ function SkillBody({
             )}
           </div>
         </section>
+        <UsedInSessions name={skill.name} />
         <section aria-label={t.history}>
           <h3 className="text-section">{t.history}</h3>
           <ul className="mt-1.5">
