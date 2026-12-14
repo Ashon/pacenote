@@ -12,6 +12,9 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { redactSecrets } from '../../../src/broker/redact.js'
+import { skillLine } from '../../../src/skills/offer.js'
+import { recordOffer } from '../../../src/skills/uses-file.js'
+import { skillsFor } from '../../../src/skills/uses.js'
 import {
   getLocale,
   LANGUAGE_FOR_AI,
@@ -92,6 +95,8 @@ export function handoffPrompt(
     note?: { area: string; note: AreaNote }
     /** The plan the task is a step of (src/tasks/plan.ts): this step alone */
     plan?: PlanGiven
+    /** Your skills that fit it (H13), named in one line after the task */
+    skills?: readonly { name: string; version: number }[]
   }
 ): string {
   const earlier = options.brief
@@ -137,6 +142,7 @@ export function handoffPrompt(
     ),
     task.source.permalink ? `Link: ${task.source.permalink}` : undefined,
     '</task>',
+    skillLine(options.skills ?? []) || undefined,
     options.brief
       ? `What came before it is left out here: call Pacenote's task_context with id ${task.id} before you start.`
       : undefined,
@@ -154,6 +160,45 @@ export function handoffPrompt(
     `Talk to the user in ${LANGUAGE_FOR_AI[options.locale ?? getLocale()]}, the language they read Pacenote in.`,
   ]
   return redactSecrets(lines.filter((line) => line !== undefined).join('\n'))
+}
+
+/** The skills that fit a task in the tool a session for it starts in (H13) */
+export function fittingSkills(
+  dataDir: string,
+  task: TaskView,
+  tool: WorkTool
+): { name: string; version: number }[] {
+  try {
+    return skillsFor({ dataDir, home: homedir() }, task, tool).map(
+      ({ name, version }) => ({ name, version })
+    )
+  } catch {
+    // Skills are a help: a session starts without them
+    return []
+  }
+}
+
+/**
+ * The skills named to a session, kept once it started, by its work entry's
+ * marker (the session's own id is found later)
+ */
+export function keepOffer(
+  dataDir: string,
+  marker: string,
+  task: TaskView,
+  tool: WorkTool,
+  skills: { name: string; version: number }[]
+): void {
+  try {
+    recordOffer(dataDir, `entry:${marker}`, {
+      at: new Date().toISOString(),
+      tool,
+      task: task.id,
+      skills,
+    })
+  } catch {
+    // Not kept: its use is still read, just not as offered
+  }
 }
 
 /** The note of the area a task is in, for its session's first prompt */
@@ -418,6 +463,7 @@ export async function startSession(
   const dir = handoffDir(options.dataDir, now.getTime())
   const promptFile = path.join(dir, `${id}.md`)
   const titleFile = path.join(dir, `${id}.title`)
+  const skills = fittingSkills(options.dataDir, task, tool)
   writeFileSync(
     promptFile,
     handoffPrompt(task, context, {
@@ -426,6 +472,7 @@ export async function startSession(
       tool,
       note: noteFor(options.dataDir, task),
       plan: planFor(options.dataDir, task.id),
+      skills,
     }),
     { mode: 0o600 }
   )
@@ -448,6 +495,7 @@ export async function startSession(
   )
   chmodSync(script, 0o700)
   await (options.open ?? openInTerminal)(script, options.terminal())
+  keepOffer(options.dataDir, id, task, tool, skills)
   return {
     kind: 'session',
     id,
@@ -504,8 +552,10 @@ async function startInApp(
 ): Promise<Session> {
   const now = options.now?.() ?? new Date()
   const id = randomUUID()
+  const skills = fittingSkills(options.dataDir, task, tool)
   const prompt = (brief: boolean) =>
     handoffPrompt(task, context, {
+      skills,
       marker: id,
       planFirst: options.planFirst(),
       tool,
@@ -517,6 +567,7 @@ async function startInApp(
   await (options.openLink ?? openLink)(
     appLink(tool, whole.length <= LINK_PROMPT_CHARS ? whole : prompt(true), cwd)
   )
+  keepOffer(options.dataDir, id, task, tool, skills)
   return {
     kind: 'session',
     id,

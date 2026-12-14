@@ -21,11 +21,13 @@ import {
 import { CLI_NAMES } from '../../../../src/tasks/own-ai.js'
 import { repoFolder, saveRepo } from '../../../../src/tasks/folders.js'
 import { groupAround, readBundles } from '../../../../src/tasks/bundles.js'
+import { skillsFor } from '../../../../src/skills/uses.js'
 import { allTaskViews } from '../../../../src/tasks/store.js'
 import {
   WORK_TOOL_CLIENTS,
   workToolOf,
   type Proposal,
+  type TaskView,
   type WorkEntry,
 } from '../../../../src/tasks/types.js'
 import {
@@ -315,6 +317,23 @@ export function registerTaskWorkIpc(
     })
   })
   /**
+   * The skills that fit the task in a tool Pacenote runs sessions in (H13),
+   * for the new session page to keep or leave out
+   */
+  const offeredFor = (task: TaskView) => {
+    try {
+      const skills = skillsFor(
+        { dataDir, home: homedir() },
+        task,
+        undefined,
+        getLocale()
+      ).filter((s) => s.tools.includes('claude') || s.tools.includes('codex'))
+      return skills.length ? { skills } : {}
+    } catch {
+      return {}
+    }
+  }
+  /**
    * A new session Pacenote runs for an open task (V5), before you start it:
    * its first message, as a terminal's, with the marker its work entry takes,
    * and the folder its repository opened in last
@@ -343,6 +362,7 @@ export function registerTaskWorkIpc(
         }),
         marker,
         ...(detail.folder ? { folder: detail.folder } : {}),
+        ...offeredFor(detail.task),
       }
     }
   )

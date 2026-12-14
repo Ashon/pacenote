@@ -1,3 +1,4 @@
+import type { SkillUsesRefresher } from '../skill-uses.js'
 import { isPaceFolder, paceFolder } from '../../../../src/pace/todo.js'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -39,6 +40,8 @@ const TURN_CHARS = 12_000
 /** What the sessions IPC is given besides the desktop's own */
 export interface SessionsDeps {
   sessions: TaskSessions
+  /** How sessions use your skills, read over now and then (H14) */
+  skillUses?: SkillUsesRefresher
   openSessions: OpenSessions
   /** The Claude Code sessions Pacenote runs (session-host.ts) */
   host: SessionHost

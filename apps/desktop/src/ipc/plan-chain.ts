@@ -12,7 +12,13 @@ import { unblockedBy, type PlanLast } from '../../../../src/tasks/plan.js'
 import { allTaskViews } from '../../../../src/tasks/store.js'
 import type { TaskView } from '../../../../src/tasks/types.js'
 import { readWork } from '../../../../src/tasks/work.js'
-import { handoffPrompt, noteFor, planFor } from '../handoff.js'
+import {
+  fittingSkills,
+  handoffPrompt,
+  keepOffer,
+  noteFor,
+  planFor,
+} from '../handoff.js'
 
 /**
  * A plan's "start the next step by itself" (N9): when you wrap a step up in
@@ -69,12 +75,14 @@ export function planChain(deps: {
         [],
         'en'
       )
+      const skills = fittingSkills(dataDir, task, 'claude')
       const prompt = handoffPrompt(task, context, {
         marker,
         planFirst: deps.planFirst(),
         tool: 'claude',
         note: noteFor(dataDir, task),
         plan: planFor(dataDir, task.id),
+        skills,
       })
       const started = deps.begin(task, folder, { prompt, marker })
       if (!started.id) {
@@ -84,6 +92,7 @@ export function planChain(deps: {
         held('failed')
         continue
       }
+      keepOffer(dataDir, marker, task, 'claude', skills)
       said.push({ task: task.id, what: 'started', session: started.id })
       log.info(`Started step ${step.number} of plan ${planned.id}`)
     }

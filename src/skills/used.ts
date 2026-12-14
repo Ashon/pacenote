@@ -41,19 +41,24 @@ export function claudeSkill(block: {
 
 /** A skill's SKILL.md in a skills folder: skills/ starts a path part */
 const SKILL_PATH =
-  /(?:^|[\s"'=/\\])skills\/([a-z0-9][a-z0-9-]{0,63})\/SKILL\.md/g
+  /(?<=^|[\s"'=/\\])skills\/([a-z0-9][a-z0-9-]{0,63})\/SKILL\.md/g
 /** Commands that read a file (not ones that write, move or remove it) */
 const READS = /(?:^|[^\w-])(cat|sed|head|tail|less|more|bat|nl|view)\s/
+
+/** Commands that only print their arguments: a cat in them is words */
+const PRINTS = /^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:echo|printf)\b/
 
 /**
  * The skills a Codex command reads: a reading command (cat, sed, head...) on
  * <skills folder>/<name>/SKILL.md, in the same part of the command line (not
- * after ;, &&, || or |). Writing or removing one is not using it.
+ * after ;, &&, || or |). Writing or removing one is not using it, nor is
+ * printing a line that names one (echo "cat .../SKILL.md").
  */
 export function codexSkills(command: string): string[] {
   const names = new Set<string>()
   // A command inside JSON keeps its line breaks as \n
   for (const part of command.replace(/\\n/g, '\n').split(/;|&&|\|\||\||\n/)) {
+    if (PRINTS.test(part)) continue
     for (const match of part.matchAll(SKILL_PATH)) {
       const before = part.slice(0, match.index)
       if (READS.test(before)) names.add(match[1] as string)

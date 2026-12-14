@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { redactSecrets } from '../broker/redact.js'
+import { claudeSkill, codexSkills, typedSkills } from './used.js'
 
 /**
  * What a Claude Code or Codex session did, read from its own log, for repeated
@@ -20,7 +21,20 @@ import { redactSecrets } from '../broker/redact.js'
 export interface Transcript {
   steps: string[]
   said: { who: 'you' | 'ai' | 'ran'; text: string }[]
+  /**
+   * What you said and what ran, in order, for what came after a skill was
+   * used (src/skills/uses.ts): each thing you typed (its skills typed as
+   * /name), each tool call's steps and the skills it loaded
+   */
+  timeline?: Moment[]
 }
+
+export type Moment =
+  | { kind: 'you'; text: string; typed: string[] }
+  | { kind: 'ran'; steps: string[]; skills: string[] }
+
+/** The most moments a session keeps */
+const MOMENTS = 600
 
 /** The most steps a session keeps */
 const STEPS = 40
@@ -221,7 +235,8 @@ function readLine(tool: 'claude' | 'codex', line: string, into: Reading) {
         into.say('ai', block.text)
       if (block.type === 'tool_use') {
         const steps = toolStep(String(block.name), block.input)
-        into.ran(steps, String(block.name), block.input)
+        const skill = claudeSkill(block)
+        into.ran(steps, String(block.name), block.input, skill ? [skill] : [])
       }
     }
     return
@@ -249,20 +264,34 @@ function readLine(tool: 'claude' | 'codex', line: string, into: Reading) {
     const command = codexCommand(payload)
     const steps =
       command !== undefined ? shellSteps(command) : toolStep(name, undefined)
-    into.ran(steps, name, command ?? payload.input)
+    into.ran(
+      steps,
+      name,
+      command ?? payload.input,
+      command !== undefined ? codexSkills(command) : []
+    )
   }
 }
 
 class Reading implements Transcript {
   steps: string[] = []
   said: Transcript['said'] = []
+  timeline: Moment[] = []
 
   say(who: 'you' | 'ai', text: string) {
+    if (who === 'you' && text.trim() && this.timeline.length < MOMENTS)
+      this.timeline.push({
+        kind: 'you',
+        text: short(text),
+        typed: typedSkills(text),
+      })
     if (this.said.length < SAID && text.trim())
       this.said.push({ who, text: short(text) })
   }
 
-  ran(steps: string[], name: string, input: unknown) {
+  ran(steps: string[], name: string, input: unknown, skills: string[] = []) {
+    if ((steps.length || skills.length) && this.timeline.length < MOMENTS)
+      this.timeline.push({ kind: 'ran', steps, skills })
     for (const step of steps)
       if (!this.steps.includes(step) && this.steps.length < STEPS)
         this.steps.push(step)
@@ -281,6 +310,9 @@ class Reading implements Transcript {
   }
 }
 
+/** The most transcripts kept read, the least recently used let go first */
+const KEPT = 200
+
 const kept = new Map<
   string,
   { size: number; mtimeMs: number; read: Transcript }
@@ -294,15 +326,24 @@ export async function readTranscript(
   const info = await stat(file).catch(() => undefined)
   if (!info) return undefined
   const known = kept.get(file)
-  if (known && known.size === info.size && known.mtimeMs === info.mtimeMs)
+  if (known && known.size === info.size && known.mtimeMs === info.mtimeMs) {
+    kept.delete(file)
+    kept.set(file, known)
     return known.read
+  }
   const reading = new Reading()
   const lines = createInterface({
     input: createReadStream(file, { encoding: 'utf8' }),
     crlfDelay: Infinity,
   })
   for await (const line of lines) if (line) readLine(tool, line, reading)
-  const read: Transcript = { steps: reading.steps, said: reading.said }
+  const read: Transcript = {
+    steps: reading.steps,
+    said: reading.said,
+    timeline: reading.timeline,
+  }
+  kept.delete(file)
   kept.set(file, { size: info.size, mtimeMs: info.mtimeMs, read })
+  while (kept.size > KEPT) kept.delete(kept.keys().next().value as string)
   return read
 }

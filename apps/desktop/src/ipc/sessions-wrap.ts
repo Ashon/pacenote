@@ -1,5 +1,13 @@
 import { localized } from '../../../../src/i18n/locale.js'
 import { closeSession } from '../../../../src/sessions/closed.js'
+import { readSkills } from '../../../../src/skills/store.js'
+import {
+  cleanFeedback,
+  readUses,
+  recordFeedback,
+  sessionKey,
+  sessionSkills,
+} from '../../../../src/skills/uses-file.js'
 import type {
   SessionRow,
   SessionWrapDraft,
@@ -28,7 +36,7 @@ import {
 export function registerSessionWrapIpc(
   ipc: Ipc,
   { dataDir, log }: Desktop,
-  { sessions }: SessionsDeps,
+  { sessions, skillUses }: SessionsDeps,
   rows: SessionRows,
   /** A plan's next step, started by itself when its switch is on (N9) */
   chain: (taskId: string) => void = () => {}
@@ -79,12 +87,17 @@ export function registerSessionWrapIpc(
       const file = rows.logOf(row)
       const items = file ? readSessionLog(file, row.tool) : []
       if (!items.length) return { error: t.noSessionLog(CLI_NAMES[row.tool]) }
-      const draft = await sessions.judgeNow(task, items, row.branch)
+      const [draft] = await Promise.all([
+        sessions.judgeNow(task, items, row.branch),
+        skillUses?.refreshOne(sessionKey(row.tool, row.session)),
+      ])
       if ('error' in draft) {
         log.warn(`Could not write how ${row.id} ended: ${draft.error}`)
         return { error: t.wrapNotWritten }
       }
-      return draft
+      // How it used your skills, for Helped? / Not really (H15)
+      const skills = sessionSkills(readUses(dataDir), row.tool, row.session)
+      return skills.length ? { ...draft, skills } : draft
     }
   )
 
@@ -99,10 +112,20 @@ export function registerSessionWrapIpc(
       const found = await wrapOf(id)
       if ('error' in found) return found
       const { row, task } = found
-      const { summary, keep, close, note } = (how ?? {}) as Record<
+      const { summary, keep, close, note, feedback } = (how ?? {}) as Record<
         string,
         unknown
       >
+      // What you said of the skills it used; none when you skipped it
+      if (feedback !== undefined)
+        recordFeedback(
+          dataDir,
+          sessionKey(row.tool, row.session),
+          cleanFeedback(
+            feedback,
+            new Set(readSkills(dataDir).skills.map((skill) => skill.name))
+          )
+        )
       closeTask(dataDir, task.id, 'resolved', new Date(), {
         by: WORK_TOOL_CLIENTS[row.tool],
         wrapUp: typeof summary === 'string' ? summary : undefined,

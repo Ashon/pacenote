@@ -234,6 +234,9 @@ const bridge = {
       ipcRenderer.invoke('pacenote:skills:draft', id, again),
     saveDraft: (id, draft) =>
       ipcRenderer.invoke('pacenote:skills:save-draft', id, draft),
+    uses: (name) => ipcRenderer.invoke('pacenote:skills:uses', name),
+    feedback: (session, items) =>
+      ipcRenderer.invoke('pacenote:skills:feedback', session, items),
   },
   // Sessions: the sessions on this Mac, opening one, and its log
   sessions: {

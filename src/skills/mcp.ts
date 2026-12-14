@@ -1,3 +1,4 @@
+import { useCounts } from './uses.js'
 import { homedir } from 'node:os'
 import { z } from 'zod'
 import { respond, type TaskTools } from '../tasks/mcp-shared.js'
@@ -26,8 +27,10 @@ export function registerSkillTools(tools: TaskTools): void {
         'The skills the user keeps in Pacenote: each one name, what it is ' +
         'for, where it applies (all their work, or one area and its ' +
         'repositories) and whether it applies in this folder, its state ' +
-        '(draft, in use, resting) and which tools have it linked. A skill in ' +
-        'use loads in those tools like any other skill, by its name.',
+        '(draft, in use, resting), which tools have it linked, how many ' +
+        'sessions used it in the last 30 days, when it was last used and ' +
+        'whether the user said it helped. A skill in use loads in those ' +
+        'tools like any other skill, by its name.',
       inputSchema: {
         state: z
           .enum(['draft', 'in-use', 'resting', 'deleted'])
@@ -47,11 +50,15 @@ export function registerSkillTools(tools: TaskTools): void {
           },
           { found: false }
         )
+        const counts = useCounts(options.dataDir, now())
         const skills = view.skills
           .filter((skill) =>
             state ? skill.state === state : skill.state !== 'deleted'
           )
-          .map((skill) => skillLine(skill, options.repo))
+          .map((skill) => ({
+            ...skillLine(skill, options.repo),
+            ...usedWords(counts.get(skill.name)),
+          }))
         return skills.length
           ? { skills }
           : {
@@ -192,6 +199,23 @@ const stateWords: Record<SkillState, string> = {
   'in-use': 'in use',
   resting: 'resting',
   deleted: 'deleted',
+}
+
+/** How sessions used it (H14) and what the user said of it (H15) */
+function usedWords(
+  counts: ReturnType<typeof useCounts> extends Map<string, infer C>
+    ? C | undefined
+    : never
+) {
+  return {
+    usesIn30Days: counts?.uses30 ?? 0,
+    ...(counts?.lastUsed ? { lastUsed: counts.lastUsed } : {}),
+    ...(counts && counts.helped + counts.notHelped
+      ? {
+          helped: `${counts.helped} of ${counts.helped + counts.notHelped} said it helped`,
+        }
+      : {}),
+  }
 }
 
 function skillLine(skill: SkillView, repo: string | undefined) {

@@ -130,6 +130,7 @@ import { registerTaskWorkIpc } from './ipc/task-work.js'
 import { registerTasksIpc } from './ipc/tasks.js'
 import { registerSessionsIpc } from './ipc/sessions.js'
 import { registerSkillsIpc } from './ipc/skills.js'
+import { skillUses } from './skill-uses.js'
 import { registerYouIpc } from './ipc/you.js'
 import { SetupClaim } from './setup-claim.js'
 import { taskSessions } from './task-sessions.js'
@@ -1101,9 +1102,17 @@ function registerIpc(): void {
     historyMcp: paths.historyMcp,
   })
   const you = registerYouIpc(ipc, desktop, sessions.index)
-  registerSkillsIpc(ipc, desktop, you)
+  // How your sessions use your skills, read from their logs (H14)
+  const usesOfSkills = skillUses({
+    dataDir,
+    index: sessions.index,
+    opencode: opencodeSessions,
+    warn: (message) => log.warn(message),
+  })
+  registerSkillsIpc(ipc, desktop, you, usesOfSkills)
   registerSessionsIpc(ipc, desktop, {
     sessions,
+    skillUses: usesOfSkills,
     openSessions,
     host: sessionHost,
     codex: codexHost,

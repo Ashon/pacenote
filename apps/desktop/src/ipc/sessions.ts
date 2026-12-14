@@ -31,6 +31,14 @@ import type {
 } from '../../../../src/sessions/types.js'
 import { CLI_NAMES } from '../../../../src/tasks/own-ai.js'
 import { saveRepo } from '../../../../src/tasks/folders.js'
+import { skillLine, withSkillLine } from '../../../../src/skills/offer.js'
+import {
+  readUses,
+  recordOffer,
+  sessionKey,
+  sessionSkills,
+} from '../../../../src/skills/uses-file.js'
+import { skillsFor } from '../../../../src/skills/uses.js'
 import { allTaskViews } from '../../../../src/tasks/store.js'
 import type { TaskView } from '../../../../src/tasks/types.js'
 import { samePath } from '../../../../src/sessions/view.js'
@@ -212,8 +220,12 @@ export function registerSessionsIpc(
       if (!row || row.tool === 'opencode') return null
       const group = rows.shownIn(row.id)?.group
       const live = rows.liveOf(row)
+      // How it used your skills, as last read; read over for next time
+      void deps.skillUses?.refresh()
+      const skills = sessionSkills(readUses(dataDir), row.tool, row.session)
       const talk = {
         row,
+        ...(skills.length ? { skills } : {}),
         ...(group ? { group } : {}),
         typeIn: typeIn(row),
         ...(live ? { live } : {}),
@@ -374,6 +386,17 @@ export function registerSessionsIpc(
    * the task's work, its folder kept for its repository, and named after it.
    * Its page's id.
    */
+  /** Of the skills you kept, the ones that still fit the task in the tool */
+  const keptSkills = (task: TaskView, tool: HostTool, kept: unknown) => {
+    if (!Array.isArray(kept) || !kept.length) return []
+    try {
+      return skillsFor({ dataDir, home: homedir() }, task, tool)
+        .filter((skill) => kept.includes(skill.name))
+        .map(({ name, version }) => ({ name, version }))
+    } catch {
+      return []
+    }
+  }
   ipc.handleDenying('pacenote:sessions:start', noSuch, async (how) => {
     const t = localized(text)
     const {
@@ -383,6 +406,7 @@ export function registerSessionsIpc(
       message,
       mode,
       marker,
+      skills: kept,
     } = (how ?? {}) as Record<string, unknown>
     if (settings.effectiveEnv().TASKS_LINK_SESSIONS !== 'on')
       return { error: t.sessionsOff }
@@ -398,8 +422,8 @@ export function registerSessionsIpc(
       return { error: t.chooseFolderFirst }
     // Listed only where your work is, as any session
     if (!rows.yours(folder)) return { error: t.notYourFolder }
-    const said = typeof message === 'string' ? message.trim() : ''
-    if (!said) return { error: t.emptyMessage }
+    const typed = typeof message === 'string' ? message.trim() : ''
+    if (!typed) return { error: t.emptyMessage }
     if (
       mode !== undefined &&
       !(tool === 'codex'
@@ -414,6 +438,9 @@ export function registerSessionsIpc(
             (each) => each.id === taskId && each.status === 'open'
           )
     if (taskId !== undefined && !task) return { error: t.noSuchTask }
+    // The skills you kept of those offered (H13): named in one line
+    const offered = task ? keptSkills(task, tool, kept) : []
+    const said = withSkillLine(typed, skillLine(offered))
     const name = task?.title.replace(/\s+/g, ' ').trim().slice(0, NAME_CHARS)
     let session: string
     if (tool === 'codex') {
@@ -435,6 +462,13 @@ export function registerSessionsIpc(
       if (started.error) return { error: t.sessionNotStarted(started.error) }
     }
     if (task) linkStarted(task, tool, session, folder, marker)
+    if (task)
+      recordOffer(dataDir, sessionKey(tool, session), {
+        at: new Date().toISOString(),
+        tool,
+        task: task.id,
+        skills: offered,
+      })
     return { id: `${tool}:${session}` }
   })
 

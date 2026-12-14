@@ -52,17 +52,17 @@ when it needs it (stdio, no port). Pacenote does not need to be running.
 ### In a sandboxed tool
 
 A tool that runs its MCP servers in a sandbox, such as opencode in a Seatbelt profile, can keep the settings file
-(`~/.pacenote/settings.json`, which holds the Slack tokens) from the server. The server then starts without it and reads its
-switches from its environment: set `TASKS=on` for the task tools and `HISTORY_SHARE=on` for the run tools there, beside
-`ELECTRON_RUN_AS_NODE=1`. It reads only `tasks*.json`, `tasks-activity.jsonl`, `you.json`, `desktop.json`, `recaps.json`,
-`spent.json`, `skills.json`, `skills/` and `runs/` in `~/.pacenote`, and writes only the task files, `you.json`,
-`skills.json` and `skills/` (`save_skill`), with their `.tmp` and `.lock` files, so the sandbox can allow those and deny
-the rest. The skills the app links into the tool's skills folders lead into `~/.pacenote/skills`, so the tool needs to
-read that folder to load them. `my_skills` looks at each tool's folders (`~/.claude`, `~/.codex`, `~/.agents`,
-`~/.config/opencode` and the repositories' skills folders) to say which tools have a skill linked; a sandbox that denies
-one of those shows that tool as not on the Mac there, though the app still links it. `my_work`, `my_recap` and the session tools also read Claude Code's
-and Codex's session logs (`~/.claude/projects`, `~/.codex/sessions`); a sandbox that denies those gets shorter answers
-from them.
+(`~/.pacenote/settings.json`, which holds the Slack tokens) from the server. The server then starts without it and reads
+its switches from its environment: set `TASKS=on` for the task tools and `HISTORY_SHARE=on` for the run tools there,
+beside `ELECTRON_RUN_AS_NODE=1`. It reads only `tasks*.json`, `tasks-activity.jsonl`, `you.json`, `desktop.json`,
+`recaps.json`, `spent.json`, `skills.json`, `skills-uses.json`, `skills/` and `runs/` in `~/.pacenote`, and writes only
+the task files, `you.json`, `skills.json` and `skills/` (`save_skill`), with their `.tmp` and `.lock` files, so the
+sandbox can allow those and deny the rest. The skills the app links into the tool's skills folders lead into
+`~/.pacenote/skills`, so the tool needs to read that folder to load them. `my_skills` looks at each tool's folders
+(`~/.claude`, `~/.codex`, `~/.agents`, `~/.config/opencode` and the repositories' skills folders) to say which tools
+have a skill linked; a sandbox that denies one of those shows that tool as not on the Mac there, though the app still
+links it. `my_work`, `my_recap` and the session tools also read Claude Code's and Codex's session logs
+(`~/.claude/projects`, `~/.codex/sessions`); a sandbox that denies those gets shorter answers from them.
 
 ## Tools
 
@@ -77,7 +77,7 @@ your own Slack.
 | `collect_context`, `add_tasks`, `close_task`, `add_followup`, `my_tasks` | Your tasks from Slack, collected by the tool with its own Slack connector, and the ones a session keeps: see [Your tasks from Slack](tasks.md). These answer only while Settings > Todo > Gather my tasks from Slack is on, separately from sharing the run history, and `add_tasks`, `close_task` and `add_followup` write |
 | `my_work` | Where you contribute, from your tasks and sessions: your areas, how you contribute to each, what is open there and what you did lately; see [Where you contribute](you.md). It answers with the task tools and only reads |
 | `my_recap` | What you did in a day, a week or a month, by area: done tasks, your commits' subjects, days of work, what is still open, and what was written up; see [Recap](recap.md). It answers with the task tools and only reads |
-| `my_skills` | The skills you keep in Pacenote: what each is for, where it applies (all your work, or an area and its repositories) and whether it applies in this folder, its state (draft, in use, resting) and which tools have it linked. `state` lists only those. It answers with the task tools and only reads |
+| `my_skills` | The skills you keep in Pacenote: what each is for, where it applies (all your work, or an area and its repositories) and whether it applies in this folder, its state (draft, in use, resting), which tools have it linked, how many sessions used it in the last 30 days, when it was last used and whether you said it helped. `state` lists only those. It answers with the task tools and only reads |
 | `save_skill` | Saves a new skill as a draft (name, a line on what it is for, the instructions; for all your work or `here`, the area of this folder's repository). It is linked into no tool: you read it and turn it on in Pacenote (Areas > Skills) |
 
 The run tools are read-only. The history is the one the desktop app shows (`PACENOTE_DATA_DIR`, by default `~/.pacenote`).

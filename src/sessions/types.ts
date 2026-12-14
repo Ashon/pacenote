@@ -1,5 +1,10 @@
 import type { SessionItem, WorkTool } from '../tasks/types.js'
 import type { AreaNoteDraft, NoteField } from '../you/types.js'
+import type {
+  OfferedSkill,
+  SessionSkill,
+  SkillFeedback,
+} from '../skills/types.js'
 
 /**
  * Sessions (the desktop app's Sessions screen): the Claude Code and Codex
@@ -183,6 +188,8 @@ export type SessionWrapDraft =
        * up: the area, the fields it changes and what they say now
        */
       note?: { area: string; changed: NoteField[]; change: AreaNoteDraft }
+      /** How it used your skills, for Helped? / Not really (H15) */
+      skills?: SessionSkill[]
     }
   | { error: string }
 
@@ -194,6 +201,8 @@ export interface SessionWrapUp {
   summary: string
   keep: string[]
   close: boolean
+  /** What you said of the skills it used (H15); none when skipped */
+  feedback?: SkillFeedback[]
   /** The draft's change to the project's note, which Pace keeps */
   note?: AreaNoteDraft
 }
@@ -289,6 +298,8 @@ export interface MadeThing {
  */
 export interface SessionTalk {
   row: SessionRow
+  /** How it used your skills (H14): the ones it loaded or was offered */
+  skills?: SessionSkill[]
   /** The group it is in, for the way back */
   group?: string
   items: SessionItem[]
@@ -322,6 +333,11 @@ export interface NewSessionDraft {
   marker: string
   /** The folder its repository opened in last */
   folder?: string
+  /**
+   * Your skills that fit the task (H13), for you to keep or leave out; the
+   * line naming them is put in the message as it starts (skillLine)
+   */
+  skills?: OfferedSkill[]
 }
 
 /** What starts a new session Pacenote runs (V5) */
@@ -337,4 +353,6 @@ export interface NewSessionStart {
   mode?: SessionMode | CodexMode
   /** The marker in the message, from its draft */
   marker?: string
+  /** The offered skills you kept: named in its first message */
+  skills?: string[]
 }

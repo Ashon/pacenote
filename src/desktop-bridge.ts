@@ -46,11 +46,13 @@ import type { FromMacMode, FromMacState, MacsView } from './macs/types.js'
 import type {
   SkillDetail,
   SkillDraft,
+  SkillFeedback,
   SkillPlace,
   SkillScope,
   SkillState,
   SkillsView,
   SkillTool,
+  SkillUses,
 } from './skills/types.js'
 import type {
   CollectionRecord,
@@ -537,6 +539,19 @@ export interface DesktopBridge {
         scope: SkillScope
       }
     ): Promise<SkillsView | { error: string }>
+    /**
+     * How sessions used a skill, newest first, and a line summing it up
+     * (H9); reads your sessions over first
+     */
+    uses(name: string): Promise<SkillUses | { error: string }>
+    /**
+     * What you said of the skills a session (tool:id) used (H15), for one
+     * with no task to wrap up; said again, it replaces it
+     */
+    feedback(
+      session: string,
+      items: SkillFeedback[]
+    ): Promise<Record<string, never> | { error: string }>
   }
   /**
    * Sessions (src/sessions): the Claude Code and Codex sessions on this Mac,

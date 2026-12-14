@@ -32,6 +32,19 @@ const en = {
   fromSession: (title: string, day: string) => `Session: ${title}, ${day}`,
   fromTask: (title: string, day: string) => `Task: ${title}, ${day}`,
   noSource: 'No source: it named none of these sessions',
+  // Skills in sessions (offer.ts, uses.ts)
+  noSession: 'That session is no longer there.',
+  fitsThisTask: 'Fits this task',
+  madeFromLikeThis: 'Made from tasks like this one',
+  usedTimes: (count: number) =>
+    count
+      ? `Used ${count === 1 ? 'once' : `${count} times`} in 30 days`
+      : 'Not used in 30 days',
+  helped: (count: number, of: number) => `helped ${count} of ${of}`,
+  offeredUnused: (count: number) =>
+    `offered ${count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`} and not used`,
+  fitUnused: (count: number) =>
+    `fit ${count === 1 ? 'one more session' : `${count} more sessions`} without being used`,
   // Repeated work
   noRepeat: 'That suggestion is no longer there.',
   noDraft: 'Your AI wrote no skill from those sessions. Try again.',
@@ -66,9 +79,20 @@ const ko: typeof en = {
   fromSession: (title, day) => `세션: ${title}, ${day}`,
   fromTask: (title, day) => `할 일: ${title}, ${day}`,
   noSource: '출처 없음: 이 세션들 중 어느 것도 가리키지 않아요',
+  noSession: '그 세션은 이제 없어요.',
+  fitsThisTask: '이 할 일에 맞아요',
+  madeFromLikeThis: '이런 할 일들로 만든 스킬이에요',
+  usedTimes: (count) =>
+    count ? `30일 동안 ${count}번 썼어요` : '30일 동안 쓰지 않았어요',
+  helped: (count, of) => `${of}번 중 ${count}번 도움이 됐어요`,
+  offeredUnused: (count) => `${count}번 제안했지만 쓰지 않았어요`,
+  fitUnused: (count) => `맞는 세션 ${count}개에서 쓰지 않았어요`,
   noRepeat: '그 제안은 이제 없어요.',
   noDraft: 'AI가 그 세션들로 스킬을 쓰지 못했어요. 다시 해 보세요.',
   sessionsGone: '그 세션들의 기록이 이 Mac에 더는 없어요.',
 }
 
 export const text: Record<Locale, typeof en> = { en, ko }
+
+/** The words in a locale, English unless told */
+export const skillsWords = (locale: Locale = 'en') => text[locale]

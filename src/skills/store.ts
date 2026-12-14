@@ -1,3 +1,4 @@
+import { uses30 } from './uses-file.js'
 import {
   cpSync,
   existsSync,
@@ -134,6 +135,7 @@ export function skillsView(
   sweepCopies(dataDir)
   const file = readSkills(dataDir)
   const areas = new Map(readYou(dataDir).areas.map((a) => [a.id, a.name]))
+  const used = uses30(dataDir, Date.parse(nowOf(context)))
   const skills = file.skills.map((skill): SkillView => {
     const areaName =
       skill.scope.kind === 'area' ? areas.get(skill.scope.area) : undefined
@@ -141,6 +143,7 @@ export function skillsView(
       ...skill,
       ...(areaName ? { areaName } : {}),
       places: placeViews(context, skill),
+      uses30: used.get(skill.name) ?? 0,
     }
   })
   const kept = new Set(file.skills.map((s) => s.name))

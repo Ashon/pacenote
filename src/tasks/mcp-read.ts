@@ -1,4 +1,6 @@
+import { homedir } from 'node:os'
 import { limitField, recapFields } from '../mcp-tools.js'
+import { skillsFor } from '../skills/uses.js'
 import type { Audience } from '../you/areas.js'
 import { countRecap, periodCommits, periodKey } from '../you/recap.js'
 import { noteLines, repoNote, taskNote } from '../you/note.js'
@@ -23,6 +25,35 @@ import { readWork } from './work.js'
  * my_work, where they contribute; project_note, what they keep on a project;
  * and my_tasks, their open tasks
  */
+/**
+ * The user's skills that fit a task (H13), for the session working on it:
+ * loaded by name like any skill, when they help
+ */
+function skillsFitting(
+  dataDir: string,
+  home: string,
+  task: TaskView
+): Record<string, unknown> {
+  try {
+    const skills = skillsFor({ dataDir, home }, task)
+    return skills.length
+      ? {
+          skills: skills.map((skill) => ({
+            name: skill.name,
+            description: skill.description,
+            version: skill.version,
+            why: skill.why,
+            installedFor: skill.tools,
+          })),
+          skillsNote:
+            'Skills the user keeps in Pacenote that fit this task: load one by its name when it helps.',
+        }
+      : {}
+  } catch {
+    return {}
+  }
+}
+
 export function registerReadTools({
   server,
   options,
@@ -149,6 +180,7 @@ export function registerReadTools({
             },
           }),
           ...(noted && { projectNote: noteGiven(noted) }),
+          ...skillsFitting(options.dataDir, options.home ?? homedir(), view),
           paceRuns:
             runs ??
             'Not shared: turn on Settings > History & logs > Share with AI tools to see them.',

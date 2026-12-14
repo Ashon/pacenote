@@ -16,6 +16,7 @@ import {
   editSkill,
   importSkill,
   installSkill,
+  readSkills,
   repairSkill,
   revertSkill,
   setSkillState,
@@ -24,6 +25,9 @@ import {
   uninstallSkill,
   type SkillsContext,
 } from './store.js'
+import type { SkillTool } from './types.js'
+import { skillUses } from './uses.js'
+import { cleanFeedback, recordFeedback, sessionKey } from './uses-file.js'
 
 /**
  * What the window may ask of the skills, by channel: each checks what it was
@@ -47,10 +51,16 @@ export interface RepeatDeps {
   >
 }
 
+/** Reads your sessions over for skill uses (the desktop app's) */
+export interface UsesDeps {
+  refresh: (force?: boolean) => Promise<void>
+}
+
 export function skillCalls(
   contextOf: () => SkillsContext,
   log?: (error: unknown) => void,
-  repeats?: RepeatDeps
+  repeats?: RepeatDeps,
+  uses?: UsesDeps
 ): Record<string, SkillCall> {
   const answer =
     (run: (context: SkillsContext, ...args: unknown[]) => unknown) =>
@@ -73,7 +83,11 @@ export function skillCalls(
   const detail = (context: SkillsContext, name: string) =>
     skillDetail(context, name)
   return {
-    'pacenote:skills:list': answer(view),
+    // Uses counted as last read; read over in the background for next time
+    'pacenote:skills:list': answer((c) => {
+      void uses?.refresh()
+      return view(c)
+    }),
     'pacenote:skills:get': answer((c, name) =>
       detail(c, check.name(name, c.locale))
     ),
@@ -133,6 +147,40 @@ export function skillCalls(
       return view(c)
     }),
     ...(repeats ? repeatCalls(answer, repeats) : {}),
+    ...(uses ? useCalls(answer, uses) : {}),
+  }
+}
+
+/** A session as the app names it: tool:id */
+const SESSION_ID = /^(claude|codex|opencode):([\w-]{1,100})$/
+
+/** How sessions used a skill (H9), and what you said of them (H15) */
+function useCalls(
+  answer: (
+    run: (context: SkillsContext, ...args: unknown[]) => unknown
+  ) => SkillCall,
+  uses: UsesDeps
+): Record<string, SkillCall> {
+  return {
+    'pacenote:skills:uses': answer(async (c, name) => {
+      const skill = check.name(name, c.locale)
+      await uses.refresh()
+      return skillUses(c.dataDir, skill, {
+        ...(c.locale ? { locale: c.locale } : {}),
+        ...(c.now ? { now: c.now().getTime() } : {}),
+      })
+    }),
+    'pacenote:skills:feedback': answer((c, session, items) => {
+      const id = typeof session === 'string' ? SESSION_ID.exec(session) : null
+      if (!id) return { error: localized(text, c.locale).noSession }
+      const known = new Set(readSkills(c.dataDir).skills.map((s) => s.name))
+      recordFeedback(
+        c.dataDir,
+        sessionKey(id[1] as SkillTool, id[2]!),
+        cleanFeedback(items, known)
+      )
+      return {}
+    }),
   }
 }
 

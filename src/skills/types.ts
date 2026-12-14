@@ -124,6 +124,8 @@ export interface SkillView extends SkillRecord {
   areaName?: string
   /** Each tool at each place the scope covers */
   places: SkillPlaceView[]
+  /** Sessions that used it in the last 30 days (src/skills/uses.ts) */
+  uses30: number
 }
 
 /** A tool on this Mac and its own skills folder */
@@ -240,4 +242,66 @@ export interface SkillDraft {
   takenOut: TakenOut[]
   origin: SkillOrigin
   at: string
+}
+
+// Skills in sessions: offered as a session starts, how each session used
+// them, and what you said of it (phase 3, src/skills/offer.ts, uses.ts)
+
+/** A skill that fits a task, offered as its session starts */
+export interface OfferedSkill {
+  name: string
+  description: string
+  version: number
+  /** Why it fits, in a line */
+  why: string
+  /** Sessions that used it in the last 30 days */
+  uses30: number
+  /** The tools it is installed for here (opencode through Claude Code's) */
+  tools: SkillTool[]
+}
+
+/** How a session used one of your skills */
+export interface SessionSkill {
+  name: string
+  /** Its version at the time, when known */
+  version?: number
+  /** The session loaded it (or you typed /name) */
+  invoked: boolean
+  /** Pacenote named it in the session's first message */
+  offered: boolean
+  /** Its steps the session did, of those Pacenote can check (commands) */
+  followed: number
+  total: number
+  skipped: { step: number; label: string }[]
+  /** What you asked for after it ran: candidate steps for its next version */
+  added: string[]
+}
+
+/** What you said of a skill at a session's Wrap up */
+export interface SkillFeedback {
+  skill: string
+  helped: boolean
+  note?: string
+  /** Candidate steps you kept for its next version (not applied) */
+  keep: string[]
+}
+
+/** One session's use of a skill, for its detail */
+export interface SkillUseRow {
+  session: { tool: SkillTool; id: string }
+  at: string
+  task?: { id: string; title: string }
+  version?: number
+  invoked: boolean
+  offered: boolean
+  followed: number
+  total: number
+  helped?: boolean
+  note?: string
+}
+
+/** A skill's uses, newest first, and the line that sums them up */
+export interface SkillUses {
+  summary: string
+  uses: SkillUseRow[]
 }

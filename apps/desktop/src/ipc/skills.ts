@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { getLocale, localized } from '../../../../src/i18n/locale.js'
 import { skillCalls } from '../../../../src/skills/calls.js'
+import type { SkillUsesRefresher } from '../skill-uses.js'
 import { keepSpent } from '../../../../src/history/spent.js'
 import { CLI_NAMES } from '../../../../src/tasks/own-ai.js'
 import type { RecapView } from '../../../../src/you/types.js'
@@ -23,7 +24,8 @@ export function registerSkillsIpc(
   desktop: Desktop,
   you: {
     recapNow: (period: 'week', key: string) => Promise<RecapView | null>
-  }
+  },
+  uses?: SkillUsesRefresher
 ): void {
   const { dataDir, ownAi, ownWork, opencodeRun, log } = desktop
   // A skill from repeated work: drafted by the CLI that does Pacenote's own
@@ -56,7 +58,8 @@ export function registerSkillsIpc(
   const calls = skillCalls(
     () => ({ dataDir, home: homedir(), locale: getLocale() }),
     (error) => log.warn('Skills: a change did not happen', error),
-    { recapNow: (week) => you.recapNow('week', week), write }
+    { recapNow: (week) => you.recapNow('week', week), write },
+    uses
   )
   const denied = () => ({ error: localized(text).notAllowed })
   const handle = (channel: string) => {
@@ -78,5 +81,10 @@ export function registerSkillsIpc(
   handle('pacenote:skills:different-work')
   handle('pacenote:skills:dismiss')
   handle('pacenote:skills:draft')
+  // How sessions used a skill, and what you said of them (H9, H15)
+  if (uses) {
+    handle('pacenote:skills:uses')
+    handle('pacenote:skills:feedback')
+  }
   handle('pacenote:skills:save-draft')
 }
