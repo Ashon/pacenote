@@ -45,6 +45,7 @@ import type { StageRecord, StageRecords } from './tasks/stage.js'
 import type { FromMacMode, FromMacState, MacsView } from './macs/types.js'
 import type {
   SkillDetail,
+  SkillDraft,
   SkillPlace,
   SkillScope,
   SkillState,
@@ -506,6 +507,36 @@ export interface DesktopBridge {
     import(path: string): Promise<SkillsView | { error: string }>
     /** Links again what is missing or broken */
     repair(name: string): Promise<SkillsView | { error: string }>
+    // A week's Repeated work (RecapView.repeated): id is RepeatedWork.id
+    /**
+     * Marks a task or session of its evidence as other work (back: takes the
+     * mark back); with fewer than three tasks left it is no longer suggested
+     */
+    differentWork(
+      id: string,
+      ref: { task: string } | { session: string },
+      back?: boolean
+    ): Promise<RecapView | { error: string }>
+    /** Don't ask again: the pattern is never suggested again */
+    dismiss(id: string): Promise<RecapView | { error: string }>
+    /**
+     * Your AI's draft of a skill from it: the one kept, at once, unless again
+     * (it may take a minute or two)
+     */
+    draft(id: string, again?: boolean): Promise<SkillDraft | { error: string }>
+    /**
+     * Saves the draft as you left it: a draft skill, linked nowhere yet;
+     * text is the whole SKILL.md
+     */
+    saveDraft(
+      id: string,
+      draft: {
+        name: string
+        description: string
+        text: string
+        scope: SkillScope
+      }
+    ): Promise<SkillsView | { error: string }>
   }
   /**
    * Sessions (src/sessions): the Claude Code and Codex sessions on this Mac,

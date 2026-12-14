@@ -18,9 +18,9 @@ const KEEP_MS = 90 * DAY
 /**
  * session: a turn of a session Pacenote runs (its page, Continue here, a
  * phone). fill, done and draft: filling in a new task, judging whether one
- * looks done, drafting a reply.
+ * looks done, drafting a reply. skill: drafting a skill from repeated work.
  */
-const SPEND_KINDS = ['session', 'fill', 'done', 'draft'] as const
+const SPEND_KINDS = ['session', 'fill', 'done', 'draft', 'skill'] as const
 export type SpendKind = (typeof SPEND_KINDS)[number]
 
 export interface Spent {

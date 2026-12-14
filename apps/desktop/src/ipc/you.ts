@@ -32,6 +32,8 @@ import type { YouFile, YouView } from '../../../../src/you/types.js'
 import { text } from '../main.text.js'
 import { refusalOf } from '../own-ai.js'
 import { writeRecap } from '../recap-writer.js'
+import type { SessionIndex } from '../session-index.js'
+import { weekRepeats } from '../../../../src/skills/week.js'
 import type { Desktop } from './context.js'
 import type { Ipc } from './gate.js'
 import { DAY } from '../../../../src/time.js'
@@ -43,7 +45,14 @@ import { SingleFlight } from '../../../../src/single-flight.js'
  * Mac (src/you), each at most every minute, with your fixes to the areas and
  * Write it up
  */
-export function registerYouIpc(ipc: Ipc, desktop: Desktop): void {
+export function registerYouIpc(
+  ipc: Ipc,
+  desktop: Desktop,
+  /** Your sessions' logs, for a week's repeated work (src/skills/week.ts) */
+  index: SessionIndex
+): {
+  recapNow: (period: RecapPeriod, key: string) => Promise<RecapView | null>
+} {
   const { dataDir, reader, ownAi, ownWork, opencodeRun, log } = desktop
   // You: where you contribute, from your tasks and your sessions on this Mac
   // (src/you). Counted at most every minute, in the background once there is
@@ -121,6 +130,39 @@ export function registerYouIpc(ipc: Ipc, desktop: Desktop): void {
         label: run.conversationLabel,
         request: run.request,
       }))
+  // A week's work you repeated, to make a skill of; none when it can't tell
+  const repeatsOf = async (view: RecapView) => {
+    try {
+      await index.refresh()
+      return await weekRepeats({
+        dataDir,
+        week: view.key,
+        end: view.end,
+        current: view.current,
+        session: (id) => {
+          const found = index.session(id)
+          return (
+            found && {
+              file: found.file,
+              // What you typed first, as one short line, when it has no title
+              title:
+                found.title ??
+                found.autoTitle ??
+                (found.prompts[0]?.text ?? '')
+                  .replace(/\s+/g, ' ')
+                  .trim()
+                  .slice(0, 80),
+              startedAt: found.startedAt,
+              lastAt: found.lastAt,
+            }
+          )
+        },
+      })
+    } catch (error) {
+      log.warn(`Could not look for repeated work in ${view.key}`, error)
+      return []
+    }
+  }
   const countRecapNow = async (period: RecapPeriod, key: string) => {
     // The areas the recap puts work in are the ones You shows.
     if (!you) await countYouNow().catch(() => undefined)
@@ -131,6 +173,10 @@ export function registerYouIpc(ipc: Ipc, desktop: Desktop): void {
       key,
       runs: recapRuns,
     })
+    if (counted && period === 'week') {
+      const repeated = await repeatsOf(counted.view)
+      if (repeated.length) counted.view.repeated = repeated
+    }
     if (counted)
       recaps.set(`${getLocale()}:${period}:${key}`, {
         view: counted.view,
@@ -192,4 +238,9 @@ export function registerYouIpc(ipc: Ipc, desktop: Desktop): void {
     () => ({ error: localized(text).notARecap }),
     writeRecapNow
   )
+  return {
+    /** A recap counted again now: after a change to its repeated work */
+    recapNow: async (period, key) =>
+      (await countRecapNow(period, key))?.view ?? null,
+  }
 }

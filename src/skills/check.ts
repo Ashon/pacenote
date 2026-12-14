@@ -138,6 +138,22 @@ export const check = {
     if (typeof value === 'string' && path.isAbsolute(value)) return value
     throw bad(locale)
   },
+  /** A task or a session among a repeat's evidence */
+  ref(value: unknown, locale?: Locale): { task: string } | { session: string } {
+    const ref = (value ?? {}) as Partial<Record<'task' | 'session', unknown>>
+    const id = (v: unknown) =>
+      typeof v === 'string' && v.length > 0 && v.length <= 200
+    if (id(ref.task) && ref.session === undefined)
+      return { task: ref.task as string }
+    if (id(ref.session) && ref.task === undefined)
+      return { session: ref.session as string }
+    throw bad(locale)
+  },
+  /** A yes or no that may be left out (no) */
+  flag(value: unknown, locale?: Locale): boolean {
+    if (value === undefined || typeof value === 'boolean') return !!value
+    throw bad(locale)
+  },
 }
 
 const bad = (locale?: Locale) =>

@@ -1100,8 +1100,8 @@ function registerIpc(): void {
     macs: () => macs,
     historyMcp: paths.historyMcp,
   })
-  registerYouIpc(ipc, desktop)
-  registerSkillsIpc(ipc, desktop)
+  const you = registerYouIpc(ipc, desktop, sessions.index)
+  registerSkillsIpc(ipc, desktop, you)
   registerSessionsIpc(ipc, desktop, {
     sessions,
     openSessions,

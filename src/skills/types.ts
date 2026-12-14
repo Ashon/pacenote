@@ -1,3 +1,4 @@
+import type { Switch } from '../tasks/own-ai.js'
 /**
  * Skills: work you repeat, written down once as a skill (a folder with a
  * SKILL.md) that Claude Code, Codex and opencode load. Pacenote keeps the
@@ -163,3 +164,80 @@ export interface SkillDetail {
 
 /** The name rule the tools share: lower-case letters, digits and -, ≤ 64 */
 export const SKILL_NAME = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
+
+// Repeated work: what a week's recap suggests making a skill of (phase 2,
+// src/skills/repeats.ts)
+
+/** A session among a repeat's evidence */
+export interface RepeatedSession {
+  tool: 'claude' | 'codex'
+  /** The tool's session id */
+  id: string
+  title: string
+  at: string
+  minutes?: number
+  /** You said it is other work: out of the evidence, still shown to undo */
+  different: boolean
+  /** What it did, in order; shared: most of the repeat's sessions did it */
+  steps: { label: string; shared: boolean }[]
+}
+
+/** A task among a repeat's evidence */
+export interface RepeatedTask {
+  id: string
+  title: string
+  /** When it was done, or last worked on */
+  at: string
+  outcome?: string
+  different: boolean
+  sessions: RepeatedSession[]
+}
+
+/** Work done three times or more in two weeks, the same way */
+export interface RepeatedWork {
+  /** The pattern's key: what Don't ask again remembers */
+  id: string
+  /** What the work is, from its tasks' titles */
+  title: string
+  area?: { id: string; name: string }
+  /** The tasks still counted (not marked different) */
+  times: number
+  /** Over how many days it was looked for */
+  days: number
+  /** The steps each time shared, as one line */
+  steps: string
+  tasks: RepeatedTask[]
+}
+
+/** Something the draft writer took out of a draft */
+export interface TakenOut {
+  text: string
+  kind: 'person' | 'channel' | 'host' | 'url' | 'email' | 'token'
+  /** Its line in the draft's text, from 1 */
+  line: number
+  /** What stands in its place in the text */
+  placeholder: string
+}
+
+/** A skill your AI drafted from a repeat, until you save it */
+export interface SkillDraft {
+  name: string
+  description: string
+  /** The whole SKILL.md */
+  text: string
+  /** The CLI that wrote it */
+  by: string
+  /** The CLI chosen could not, so another wrote it */
+  switched?: Switch
+  scope: SkillScope
+  /** Where each line of the text came from (lines with none: Pacenote's) */
+  lines: {
+    line: number
+    from: string
+    /** It named sources, none of them the sessions given: from says so */
+    unsourced?: true
+  }[]
+  takenOut: TakenOut[]
+  origin: SkillOrigin
+  at: string
+}

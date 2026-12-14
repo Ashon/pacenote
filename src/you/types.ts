@@ -1,5 +1,6 @@
 import type { WorkTool } from '../tasks/types.js'
 import type { Switch } from '../tasks/own-ai.js'
+import type { RepeatedWork } from '../skills/types.js'
 
 /**
  * Your work identity: where you contribute (areas), how (roles), what is going
@@ -228,6 +229,8 @@ export interface RecapView {
   /** The git emails your commits were found by */
   emails: string[]
   written?: Written
+  /** A week: work you repeated, to make a skill of (at most two) */
+  repeated?: RepeatedWork[]
 }
 
 export interface Written {

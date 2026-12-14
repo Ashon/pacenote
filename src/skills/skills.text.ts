@@ -27,6 +27,15 @@ const en = {
   notAFolder: (where: string) => `${where} is a file where a folder should be.`,
   exists: (where: string) => `${where} is already there.`,
   filesFailed: "Pacenote couldn't change the skill's files.",
+  // Where a line of a drafted skill came from
+  fromAll: (count: number) => `All ${count} sessions`,
+  fromSession: (title: string, day: string) => `Session: ${title}, ${day}`,
+  fromTask: (title: string, day: string) => `Task: ${title}, ${day}`,
+  noSource: 'No source: it named none of these sessions',
+  // Repeated work
+  noRepeat: 'That suggestion is no longer there.',
+  noDraft: 'Your AI wrote no skill from those sessions. Try again.',
+  sessionsGone: "Those sessions' logs are gone from this Mac.",
 }
 
 const ko: typeof en = {
@@ -53,6 +62,13 @@ const ko: typeof en = {
   notAFolder: (where) => `${where}은(는) 폴더여야 하는데 파일이에요.`,
   exists: (where) => `${where}이(가) 이미 있어요.`,
   filesFailed: 'Pacenote가 스킬 파일을 바꾸지 못했어요.',
+  fromAll: (count) => `세션 ${count}개 모두`,
+  fromSession: (title, day) => `세션: ${title}, ${day}`,
+  fromTask: (title, day) => `할 일: ${title}, ${day}`,
+  noSource: '출처 없음: 이 세션들 중 어느 것도 가리키지 않아요',
+  noRepeat: '그 제안은 이제 없어요.',
+  noDraft: 'AI가 그 세션들로 스킬을 쓰지 못했어요. 다시 해 보세요.',
+  sessionsGone: '그 세션들의 기록이 이 Mac에 더는 없어요.',
 }
 
 export const text: Record<Locale, typeof en> = { en, ko }

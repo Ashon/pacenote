@@ -1,4 +1,16 @@
+import { localized } from '../i18n/locale.js'
+import type { Switch } from '../tasks/own-ai.js'
+import type { RecapView } from '../you/types.js'
 import { check, skillErrorWords } from './check.js'
+import { text } from './skills.text.js'
+import {
+  dismissRepeat,
+  differentWork,
+  draftAsk,
+  keepDraft,
+  keptDraft,
+  saveRepeatDraft,
+} from './suggest.js'
 import {
   createSkill,
   editSkill,
@@ -20,21 +32,41 @@ import {
  */
 export type SkillCall = (...args: unknown[]) => unknown
 
+/** What the recap's Repeated work card needs of the desktop app */
+export interface RepeatDeps {
+  /** The week's recap counted again, with its repeated work */
+  recapNow: (week: string) => Promise<RecapView | null>
+  /**
+   * Your AI's answer to a prompt, by the CLI that does Pacenote's own work
+   * (falling back as it does), or why it could not
+   */
+  write: (
+    prompt: string
+  ) => Promise<
+    { answer: string; by: string; switched?: Switch } | { error: string }
+  >
+}
+
 export function skillCalls(
   contextOf: () => SkillsContext,
-  log?: (error: unknown) => void
+  log?: (error: unknown) => void,
+  repeats?: RepeatDeps
 ): Record<string, SkillCall> {
   const answer =
     (run: (context: SkillsContext, ...args: unknown[]) => unknown) =>
     (...args: unknown[]) => {
       const context = contextOf()
-      try {
-        return run(context, ...args)
-      } catch (error) {
+      const failed = (error: unknown) => {
         log?.(error)
         return {
           error: skillErrorWords(error, context.locale, context.home),
         }
+      }
+      try {
+        const result = run(context, ...args)
+        return result instanceof Promise ? result.catch(failed) : result
+      } catch (error) {
+        return failed(error)
       }
     }
   const view = (context: SkillsContext) => skillsView(context)
@@ -99,6 +131,57 @@ export function skillCalls(
     'pacenote:skills:repair': answer((c, name) => {
       repairSkill(c, check.name(name, c.locale))
       return view(c)
+    }),
+    ...(repeats ? repeatCalls(answer, repeats) : {}),
+  }
+}
+
+/** The Repeated work card's calls (suggest.ts) */
+function repeatCalls(
+  answer: (
+    run: (context: SkillsContext, ...args: unknown[]) => unknown
+  ) => SkillCall,
+  { recapNow, write }: RepeatDeps
+): Record<string, SkillCall> {
+  /** The recap again, or the error when it can't be counted */
+  const recap = async (c: SkillsContext, week: string) =>
+    (await recapNow(week)) ?? { error: localized(text, c.locale).noRepeat }
+  return {
+    'pacenote:skills:different-work': answer((c, key, ref, back) =>
+      recap(
+        c,
+        differentWork(
+          c.dataDir,
+          key,
+          check.ref(ref, c.locale),
+          check.flag(back, c.locale)
+        )
+      )
+    ),
+    'pacenote:skills:dismiss': answer((c, key) =>
+      recap(c, dismissRepeat(c.dataDir, key))
+    ),
+    'pacenote:skills:draft': answer(async (c, key, again) => {
+      if (!check.flag(again, c.locale)) {
+        const kept = keptDraft(c.dataDir, key)
+        if (kept) return kept
+      }
+      const ask = await draftAsk(c, key)
+      const wrote = await write(ask.prompt)
+      if ('error' in wrote) return wrote
+      return keepDraft(c, key, ask, wrote.answer, {
+        by: wrote.by,
+        ...(wrote.switched ? { switched: wrote.switched } : {}),
+      })
+    }),
+    'pacenote:skills:save-draft': answer((c, key, saved) => {
+      const d = (saved ?? {}) as Record<string, unknown>
+      return saveRepeatDraft(c, key, {
+        name: check.name(d.name, c.locale),
+        description: check.line(d.description, c.locale),
+        text: check.text(d.text, c.locale),
+        scope: check.scope(d.scope, c.locale),
+      })
     }),
   }
 }

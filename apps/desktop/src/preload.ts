@@ -227,6 +227,13 @@ const bridge = {
       ipcRenderer.invoke('pacenote:skills:revert', name, version),
     import: (path) => ipcRenderer.invoke('pacenote:skills:import', path),
     repair: (name) => ipcRenderer.invoke('pacenote:skills:repair', name),
+    differentWork: (id, ref, back) =>
+      ipcRenderer.invoke('pacenote:skills:different-work', id, ref, back),
+    dismiss: (id) => ipcRenderer.invoke('pacenote:skills:dismiss', id),
+    draft: (id, again) =>
+      ipcRenderer.invoke('pacenote:skills:draft', id, again),
+    saveDraft: (id, draft) =>
+      ipcRenderer.invoke('pacenote:skills:save-draft', id, draft),
   },
   // Sessions: the sessions on this Mac, opening one, and its log
   sessions: {

@@ -235,14 +235,15 @@ export class HistoryReader {
         sessions.turns += kinds.session.count
         sessions.usage = addUsage(sessions.usage, kinds.session.usage)
       }
-      for (const kind of ['fill', 'done', 'draft'] as const) {
+      // A skill drafted from repeated work is help too, counted in tokens
+      for (const kind of ['fill', 'done', 'draft', 'skill'] as const) {
         const spent = kinds[kind]
         if (!spent) continue
         tokenDay.help = addUsage(tokenDay.help, spent.usage)
         help.usage = addUsage(help.usage, spent.usage)
         if (kind === 'fill') help.fills += spent.count
         else if (kind === 'done') help.judged += spent.count
-        else help.drafts += spent.count
+        else if (kind === 'draft') help.drafts += spent.count
       }
     }
     for (const record of this.records()) {

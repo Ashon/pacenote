@@ -1,7 +1,13 @@
 import { homedir } from 'node:os'
 import { getLocale, localized } from '../../../../src/i18n/locale.js'
 import { skillCalls } from '../../../../src/skills/calls.js'
+import { keepSpent } from '../../../../src/history/spent.js'
+import { CLI_NAMES } from '../../../../src/tasks/own-ai.js'
+import type { RecapView } from '../../../../src/you/types.js'
+import { runPlainWork } from '../headless.js'
 import { text } from '../main.text.js'
+import { refusalOf } from '../own-ai.js'
+import { text as writerText } from '../recap-writer.text.js'
 import type { Desktop } from './context.js'
 import type { Ipc } from './gate.js'
 
@@ -12,10 +18,45 @@ import type { Ipc } from './gate.js'
  * it was sent (calls.ts) and answers the view again, or { error } worded in
  * the app's language.
  */
-export function registerSkillsIpc(ipc: Ipc, desktop: Desktop): void {
+export function registerSkillsIpc(
+  ipc: Ipc,
+  desktop: Desktop,
+  you: {
+    recapNow: (period: 'week', key: string) => Promise<RecapView | null>
+  }
+): void {
+  const { dataDir, ownAi, ownWork, opencodeRun, log } = desktop
+  // A skill from repeated work: drafted by the CLI that does Pacenote's own
+  // work, headless with no tools, falling back as Write it up does
+  const write = async (prompt: string) => {
+    const ran = await ownAi.run(async (cli) => {
+      const { output, failed } = await runPlainWork({
+        ...ownWork(cli),
+        opencode: opencodeRun(),
+        spent: (usage) => keepSpent(dataDir, 'skill', usage),
+        prompt,
+        title: 'Pacenote: draft a skill',
+      })
+      if (output && 'text' in output) return { text: output.text }
+      const name = CLI_NAMES[cli]
+      const t = localized(writerText)
+      return failed({ slow: t.slow(name), nothing: t.nothing(name) })
+    }, refusalOf)
+    if ('resting' in ran) return { error: localized(text).bothResting }
+    if ('error' in ran.result) {
+      log.warn(`Could not draft a skill: ${ran.result.error}`)
+      return { error: ran.result.error }
+    }
+    return {
+      answer: ran.result.text,
+      by: ran.by,
+      ...(ran.switched ? { switched: ran.switched } : {}),
+    }
+  }
   const calls = skillCalls(
-    () => ({ dataDir: desktop.dataDir, home: homedir(), locale: getLocale() }),
-    (error) => desktop.log.warn('Skills: a change did not happen', error)
+    () => ({ dataDir, home: homedir(), locale: getLocale() }),
+    (error) => log.warn('Skills: a change did not happen', error),
+    { recapNow: (week) => you.recapNow('week', week), write }
   )
   const denied = () => ({ error: localized(text).notAllowed })
   const handle = (channel: string) => {
@@ -33,4 +74,9 @@ export function registerSkillsIpc(ipc: Ipc, desktop: Desktop): void {
   handle('pacenote:skills:revert')
   handle('pacenote:skills:import')
   handle('pacenote:skills:repair')
+  // The recap's Repeated work card
+  handle('pacenote:skills:different-work')
+  handle('pacenote:skills:dismiss')
+  handle('pacenote:skills:draft')
+  handle('pacenote:skills:save-draft')
 }
