@@ -1,4 +1,5 @@
 import type { SkillView } from '@src/skills/types'
+import { unsourcedLeft } from '@src/skills/unsourced'
 import { CLI_NAMES } from '@src/tasks/own-ai'
 import type { RecapView } from '@src/you/types'
 import {
@@ -74,7 +75,11 @@ export function SkillReviewCards({ view }: { view: RecapView }) {
         />
       ))}
       {tuning && (
-        <TuneSheet skill={tuning} onClose={() => setTuning(undefined)} />
+        <TuneSheet
+          skill={tuning}
+          week={view.key}
+          onClose={() => setTuning(undefined)}
+        />
       )}
     </div>
   )
@@ -496,9 +501,12 @@ export function SkillsMonthTable({ view }: { view: RecapView }) {
  */
 export function TuneSheet({
   skill,
+  week,
   onClose,
 }: {
   skill: string
+  /** The recap week whose card asked for it, if one did */
+  week?: string
   onClose: () => void
 }) {
   const t = useText(text)
@@ -513,13 +521,21 @@ export function TuneSheet({
             {t.tuneTitle(skill)}
           </DialogDescription>
         </div>
-        <TuneBody skill={skill} onClose={onClose} />
+        <TuneBody skill={skill} week={week} onClose={onClose} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function TuneBody({ skill, onClose }: { skill: string; onClose: () => void }) {
+function TuneBody({
+  skill,
+  week,
+  onClose,
+}: {
+  skill: string
+  week?: string
+  onClose: () => void
+}) {
   const t = useText(text)
   const tuning = useSkillTuning()
   const [tune, setTune] = useState<SkillTune>()
@@ -534,7 +550,7 @@ function TuneBody({ skill, onClose }: { skill: string; onClose: () => void }) {
     setBusy(true)
     setTune(undefined)
     setError(undefined)
-    const answer = await tuning.tune(skill, again)
+    const answer = await tuning.tune(skill, again, week)
     setBusy(false)
     if ('error' in answer) return setError(answer.error)
     setTune(answer)
@@ -590,6 +606,10 @@ function TuneBody({ skill, onClose }: { skill: string; onClose: () => void }) {
 
   const diff = aroundChanges(lineDiff(tune.was, file))
   const changed = diff.some((line) => line && line.kind !== 'same')
+  // A line no session is behind is not saved (saveTune refuses it too):
+  // edit it or take it out. Its lines in the text, from 1, are marked.
+  const left = new Set(unsourcedLeft(tune, file))
+  const unsourced = left.size > 0
   return (
     <>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-6 overflow-y-auto px-6 py-4">
@@ -623,11 +643,17 @@ function TuneBody({ skill, onClose }: { skill: string; onClose: () => void }) {
                     <li
                       key={i}
                       data-diff={line.kind}
+                      data-unsourced={
+                        (line.kind !== 'out' && left.has(line.now)) || undefined
+                      }
                       className={cn(
                         'grid grid-cols-[1.25rem_1fr] px-3 whitespace-pre-wrap',
                         line.kind === 'out' &&
                           'bg-status-interrupted/10 text-muted-foreground line-through',
-                        line.kind === 'in' && 'bg-primary/10'
+                        line.kind === 'in' && 'bg-primary/10',
+                        line.kind !== 'out' &&
+                          left.has(line.now) &&
+                          'bg-status-interrupted/10 text-status-interrupted'
                       )}
                     >
                       <span
@@ -685,8 +711,18 @@ function TuneBody({ skill, onClose }: { skill: string; onClose: () => void }) {
         <Button variant="ghost" onClick={onClose}>
           {t.notNow}
         </Button>
+        {unsourced && (
+          <span
+            id="tune-unsourced"
+            data-save-blocked
+            className="text-meta text-muted-foreground"
+          >
+            {t.unsourcedBlocks}
+          </span>
+        )}
         <Button
-          disabled={busy || !file.trim() || !changed}
+          aria-describedby={unsourced ? 'tune-unsourced' : undefined}
+          disabled={busy || !file.trim() || !changed || unsourced}
           onClick={async () => {
             setBusy(true)
             const failed = await tuning.save(skill, {

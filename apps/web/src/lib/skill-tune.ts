@@ -43,11 +43,13 @@ export function useSkillTuning() {
     keep: (id: string) => recap(bridge()?.keepTune(id)),
     /** Reads the recap again, as after resting a skill */
     refresh: () => client.invalidateQueries({ queryKey: ['recap'] }),
+    /** week: the recap week whose card asked, so its why reads that week */
     tune: async (
       skill: string,
-      again?: boolean
+      again?: boolean,
+      week?: string
     ): Promise<SkillTune | { error: string }> =>
-      (await bridge()?.tune(skill, again)) ?? { error: t.notHere },
+      (await bridge()?.tune(skill, again, week)) ?? { error: t.notHere },
     save: async (skill: string, how: { from: number; text: string }) => {
       const view = await bridge()?.saveTune(skill, how)
       if (!view) return t.notHere

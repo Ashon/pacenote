@@ -28,6 +28,7 @@ const en = {
   folded: 'Lines without a change',
   writeAgain: 'Write again',
   saveAs: (n: number) => `Save as v${n}`,
+  unsourcedBlocks: 'Edit or remove the lines no session is behind to save.',
   savedAs: (name: string, n: number) =>
     `${name} is v${n} now. The one before stays in its history to go back to.`,
   done: 'Done',
@@ -91,6 +92,7 @@ const ko: typeof en = {
   folded: '바뀌지 않은 줄',
   writeAgain: '다시 쓰기',
   saveAs: (n) => `v${n}로 저장`,
+  unsourcedBlocks: '근거 세션이 없는 줄을 고치거나 지워야 저장할 수 있어요.',
   savedAs: (name, n) =>
     `${name}는 이제 v${n}예요. 이전 버전은 기록에 남아 되돌릴 수 있어요.`,
   done: '완료',
