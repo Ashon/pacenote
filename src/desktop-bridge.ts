@@ -563,7 +563,12 @@ export interface DesktopBridge {
      * Your AI's proposed change to a skill, from how sessions used it: the
      * one kept for its version, at once, unless again (a minute or two)
      */
-    tune(name: string, again?: boolean): Promise<SkillTune | { error: string }>
+    tune(
+      name: string,
+      again?: boolean,
+      /** The week whose card asked for it (2026-W51): its why reads it */
+      week?: string
+    ): Promise<SkillTune | { error: string }>
     /**
      * Saves the change as you left it (text: the whole SKILL.md) as version
      * from + 1; refused when the skill moved past from

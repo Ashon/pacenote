@@ -47,13 +47,13 @@ function unquote(value: string): string {
   return v
 }
 
+/** Text with LF line ends: how SKILL.md is compared and written */
+export const lf = (text: string) => text.replace(/\r\n?/g, '\n')
+
 /**
  * Reads SKILL.md's name and description (the two fields the tools read) and
  * its body. A folded value (description: >) takes the indented lines under it.
  */
-/** Text with LF line ends: how SKILL.md is compared and written */
-export const lf = (text: string) => text.replace(/\r\n?/g, '\n')
-
 export function parseSkill(text: string): SkillText {
   const match = FRONTMATTER.exec(text)
   if (!match) return { body: text }

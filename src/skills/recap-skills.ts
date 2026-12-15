@@ -12,8 +12,9 @@ import {
   TUNE_KINDS,
   idParts,
   lookOf,
+  lastLoaded,
   quietSignal,
-  signalsOf,
+  shownSignal,
   usesIn,
   skillAfter,
   skillLooks,
@@ -124,16 +125,23 @@ export function keepChange(context: SkillsContext, id: unknown): string {
 }
 
 /**
- * Why a tune is asked for, in a line: the signal this week's recap says of
- * the skill, else the sessions it is from; and the week it is kept for
+ * Why a tune is asked for, in a line: the signal the week's recap shows of
+ * the skill (one you said Not now to is not), else the sessions it is from;
+ * and the week it is kept for: the one its card is on, else this one
  */
 export function tuneWhy(
   context: SkillsContext,
-  name: string
+  name: string,
+  asked?: unknown
 ): { week: string; why: string } {
-  const now = nowOf(context)
-  const week = periodKey('week', new Date(now))
   const t = reviewWords(context.locale)
+  const week =
+    typeof asked === 'string' && periodRange('week', asked)
+      ? asked
+      : periodKey('week', new Date(nowOf(context)))
+  const range = periodRange('week', week)
+  if (!range) throw new SkillError(t.notALook)
+  const now = endOf(context, range.end.toISOString())
   const input = reviewInput(context)
   const skill = input.skills.find((s) => s.name === name)
   if (!skill) throw new SkillError(t.notALook)
@@ -143,8 +151,12 @@ export function tuneWhy(
       { month: 'short', day: 'numeric' }
     )
   const byName = usesIn(input.uses, now - LOOK_DAYS * DAY, now)
-  const signal = signalsOf(skill, byName, { ...input, end: now }).find((each) =>
-    TUNE_KINDS.has(each.kind)
+  const signal = shownSignal(
+    { ...input, end: now, review: readReview(context.dataDir) },
+    skill,
+    byName,
+    lastLoaded(input.uses).get(skill.name),
+    TUNE_KINDS
   )
   if (signal) return { week, why: t.tuneWhy(day(now), signal.line) }
   const evidence = tuneEvidence(input.uses, skill, now)

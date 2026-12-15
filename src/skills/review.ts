@@ -372,17 +372,7 @@ export function skillLooks(
   const looks: { look: SkillLook; score: number; rank: number }[] = []
   for (const skill of reviewed(input.skills)) {
     const lastUsed = last.get(skill.name)
-    const signal = signalsOf(skill, byName, {
-      ...input,
-      ...(lastUsed ? { last: lastUsed } : {}),
-    }).find(
-      (each) =>
-        !quietNow(
-          each,
-          input.review.quiet[`${skill.name}:${each.kind}`],
-          input.end
-        )
-    )
+    const signal = shownSignal(input, skill, byName, lastUsed)
     if (!signal) continue
     const area = areaOf(skill)
     const tools = [
@@ -411,6 +401,31 @@ export function skillLooks(
     .sort((a, b) => b.score - a.score || a.rank - b.rank)
     .slice(0, LOOKS)
     .map(({ look }) => look)
+}
+
+/**
+ * The signal a week shows of a skill: the strongest one not kept quiet by
+ * Not now (only of the kinds asked for, when some are)
+ */
+export function shownSignal(
+  input: ReviewInput & { end: number; review: ReviewFile },
+  skill: SkillView,
+  byName: ReturnType<typeof usesIn>,
+  last: string | undefined,
+  kinds?: ReadonlySet<SkillLookKind>
+): Signal | undefined {
+  return signalsOf(skill, byName, {
+    ...input,
+    ...(last ? { last } : {}),
+  }).find(
+    (each) =>
+      (!kinds || kinds.has(each.kind)) &&
+      !quietNow(
+        each,
+        input.review.quiet[`${skill.name}:${each.kind}`],
+        input.end
+      )
+  )
 }
 
 /** The card a look id names, as the week sees it now, with its signal */

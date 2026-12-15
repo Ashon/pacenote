@@ -251,7 +251,7 @@ function reviewCalls(
   return {
     'pacenote:skills:not-now': answer((c, id) => recap(c, notNow(c, id))),
     'pacenote:skills:keep-tune': answer((c, id) => recap(c, keepChange(c, id))),
-    'pacenote:skills:tune': answer(async (c, name, again) => {
+    'pacenote:skills:tune': answer(async (c, name, again, week) => {
       const skill = tunedSkill(c, check.name(name, c.locale))
       if (!check.flag(again, c.locale)) {
         const kept = keptTune(c.dataDir, skill)
@@ -259,10 +259,10 @@ function reviewCalls(
       }
       const input = reviewInput(c)
       const ask = tuneAsk(c, skill.name, input.uses, input.titleOf)
-      const { week, why } = tuneWhy(c, skill.name)
+      const { week: keptFor, why } = tuneWhy(c, skill.name, week)
       const wrote = await write(ask.prompt, 'Pacenote: tune a skill')
       if ('error' in wrote) return wrote
-      return keepTune(c, week, ask, wrote.answer, {
+      return keepTune(c, keptFor, ask, wrote.answer, {
         by: wrote.by,
         ...(wrote.switched ? { switched: wrote.switched } : {}),
         why,

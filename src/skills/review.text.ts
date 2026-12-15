@@ -71,6 +71,8 @@ const en = {
   tooLong: 'Your AI wrote more lines than a change keeps. Ask again?',
   tuneGone: 'That change is gone: ask your AI for one again',
   changedSince: 'The skill changed since this was proposed: ask again',
+  unsourcedLeft: (lines: number[]) =>
+    `${lines.length === 1 ? 'Line' : 'Lines'} ${lines.join(', ')} ${lines.length === 1 ? 'has' : 'have'} no source in your sessions: change or remove ${lines.length === 1 ? 'it' : 'them'} to save`,
 }
 
 const ko: typeof en = {
@@ -129,6 +131,8 @@ const ko: typeof en = {
   tooLong: 'AI가 변경에 담을 수 있는 것보다 많은 줄을 썼어요. 다시 부탁할까요?',
   tuneGone: '그 변경은 없어졌어요: AI에게 다시 부탁하세요',
   changedSince: '제안된 뒤 스킬이 바뀌었어요: 다시 부탁하세요',
+  unsourcedLeft: (lines) =>
+    `${lines.join(', ')}번째 줄은 세션에 근거가 없어요: 고치거나 지워야 저장할 수 있어요`,
 }
 
 export const text: Record<Locale, typeof en> = { en, ko }

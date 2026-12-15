@@ -6,6 +6,7 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -490,6 +491,69 @@ describe('my_skills', () => {
     expect(await call({ state: 'resting' })).toEqual({
       skills: [],
       note: 'No skills resting.',
+    })
+  })
+})
+
+describe('list_skills_for_tool', () => {
+  it('lists only the skills in use with a working link for that tool', async () => {
+    const { home, dataDir, context } = setup()
+    createSkill(context, draft())
+    installSkill(context, 'release-notes', 'claude', { kind: 'user' })
+    // Linked for Codex, then its link gone: broken, left out
+    createSkill(context, draft('deploy-check'))
+    const broken = installSkill(context, 'deploy-check', 'codex', {
+      kind: 'user',
+    }).installs[0]!.path
+    rmSync(broken!, { recursive: true, force: true })
+    // Linked for Codex, then resting: left out
+    createSkill(context, draft('old-one'))
+    installSkill(context, 'old-one', 'codex', { kind: 'user' })
+    setSkillState(context, 'old-one', 'resting')
+    // A draft: linked nowhere
+    createSkill(context, draft('drafted'))
+    const server = new McpServer({ name: 'pacenote', version: 'test' })
+    registerTaskTools(server, {
+      dataDir,
+      home,
+      repo: 'ashon/web',
+      settings: () => on,
+      now: () => AT.getTime(),
+    })
+    const client = await connectClient(server)
+    const call = async (tool: string) => {
+      const result = await client.callTool({
+        name: 'list_skills_for_tool',
+        arguments: { tool },
+      })
+      const [content] = result.content as { type: string; text: string }[]
+      return JSON.parse(content!.text) as Record<string, unknown>
+    }
+    expect(await call('claude')).toMatchObject({
+      tool: 'claude',
+      skills: [
+        {
+          name: 'release-notes',
+          description: expect.any(String),
+          appliesTo: 'all their work',
+          appliesHere: true,
+          linkedAt: ['their user folder'],
+          version: 1,
+        },
+      ],
+    })
+    expect(await call('opencode')).toMatchObject({
+      skills: [
+        {
+          name: 'release-notes',
+          linkedAt: ['their user folder (through Claude Code)'],
+        },
+      ],
+    })
+    expect(await call('codex')).toMatchObject({
+      tool: 'codex',
+      skills: [],
+      note: 'No Pacenote skill is linked for Codex now.',
     })
   })
 })

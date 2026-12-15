@@ -720,3 +720,37 @@ describe('review follow-ups', () => {
     )
   })
 })
+
+describe('the fit a session keeps', () => {
+  it('marks a skill loaded where it fit', () => {
+    const [skill] = sessionUses({
+      text: () => undefined,
+      skills: [{ name: 'release-notes', history: [], version: 1 }] as never,
+      uses: [{ name: 'release-notes', at: iso(NOW) }],
+      offered: [],
+      matched: ['release-notes'],
+    })
+    expect(skill).toMatchObject({ invoked: true, fit: true })
+    expect(skill).not.toHaveProperty('matched')
+  })
+
+  it('marks a skill you typed yourself, not when the agent also loaded it', () => {
+    const run = (uses: { name: string; at: string; typed?: boolean }[]) =>
+      sessionUses({
+        text: () => undefined,
+        skills: [{ name: 'release-notes', history: [], version: 1 }] as never,
+        uses,
+        offered: [],
+        matched: [],
+      })[0]
+    expect(
+      run([{ name: 'release-notes', at: iso(NOW), typed: true }])
+    ).toMatchObject({ typed: true })
+    expect(
+      run([
+        { name: 'release-notes', at: iso(NOW), typed: true },
+        { name: 'release-notes', at: iso(NOW) },
+      ])
+    ).not.toHaveProperty('typed')
+  })
+})

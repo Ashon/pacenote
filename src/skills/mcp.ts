@@ -9,7 +9,14 @@ import { takeOut } from './draft.js'
 import { parseSkill, skillText } from './files.js'
 import { knownNames } from './suggest.js'
 import { createSkill, skillsView } from './store.js'
-import type { SkillScope, SkillState, SkillView } from './types.js'
+import type {
+  SkillHealth,
+  SkillPlaceView,
+  SkillScope,
+  SkillState,
+  SkillTool,
+  SkillView,
+} from './types.js'
 
 /**
  * my_skills: the skills Pacenote keeps for the user, what each is for and
@@ -41,15 +48,7 @@ export function registerSkillTools(tools: TaskTools): void {
     },
     ({ state }) =>
       respond(options, () => {
-        const view = skillsView(
-          {
-            dataDir: options.dataDir,
-            home: options.home ?? homedir(),
-            now: () => new Date(now()),
-            locale: 'en',
-          },
-          { found: false }
-        )
+        const view = viewNow(tools)
         const counts = useCounts(options.dataDir, now())
         const skills = view.skills
           .filter((skill) =>
@@ -69,8 +68,93 @@ export function registerSkillTools(tools: TaskTools): void {
             }
       })
   )
+  registerSkillsForTool(tools)
   registerSaveSkill(tools)
 }
+
+/** The skills Pacenote keeps, as the screen has them now */
+function viewNow({ options, now }: TaskTools) {
+  return skillsView(
+    {
+      dataDir: options.dataDir,
+      home: options.home ?? homedir(),
+      now: () => new Date(now()),
+      locale: 'en',
+    },
+    { found: false }
+  )
+}
+
+/** A place a tool has a skill linked at and working */
+const working = (health: SkillHealth) =>
+  health === 'linked' || health === 'via-claude'
+
+/**
+ * list_skills_for_tool: only the skills one tool loads now, the ones in use
+ * with a working link for it (opencode's through Claude Code's too); drafts,
+ * resting skills and broken or missing links are left out
+ */
+function registerSkillsForTool(tools: TaskTools): void {
+  const { server, options } = tools
+  server.registerTool(
+    'list_skills_for_tool',
+    {
+      description:
+        'The Pacenote skills one tool (claude: Claude Code, codex, opencode) ' +
+        'loads now: each one in use with a working link for that tool, ' +
+        'its name, what it is for, where it applies and whether it applies ' +
+        'in this folder, and where it is linked. Drafts, resting skills and ' +
+        'links that are missing or broken are left out (my_skills lists all).',
+      inputSchema: {
+        tool: z
+          .enum(['claude', 'codex', 'opencode'])
+          .describe('The tool whose skills to list'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ tool }) =>
+      respond(options, () => {
+        const skills = viewNow(tools).skills.flatMap((skill) => {
+          if (skill.state !== 'in-use') return []
+          const places = skill.places.filter(
+            (p) => p.tool === tool && working(p.health)
+          )
+          if (!places.length) return []
+          const { name, description, appliesTo, appliesHere, version } =
+            skillLine(skill, options.repo)
+          return [
+            {
+              name,
+              description,
+              appliesTo,
+              ...(appliesHere === undefined ? {} : { appliesHere }),
+              linkedAt: places.map(placeWords),
+              version,
+            },
+          ]
+        })
+        return skills.length
+          ? { tool, skills }
+          : {
+              tool,
+              skills,
+              note: `No Pacenote skill is linked for ${toolNames[tool]} now.`,
+            }
+      })
+  )
+}
+
+const toolNames: Record<SkillTool, string> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  opencode: 'opencode',
+}
+
+/** Where a place is: all the user's work, or one repository */
+const placeWords = (p: SkillPlaceView) =>
+  `${p.place.kind === 'repo' ? p.place.repo : 'their user folder'}${
+    p.health === 'via-claude' ? ' (through Claude Code)' : ''
+  }`
 
 /** save_skill: a draft only; the user installs it in Pacenote */
 function registerSaveSkill({ server, options, now }: TaskTools): void {
@@ -225,7 +309,7 @@ function skillLine(skill: SkillView, repo: string | undefined) {
     (repo !== undefined &&
       scope.repos.some((r) => r.toLowerCase() === repo.toLowerCase()))
   const linked = skill.places
-    .filter((p) => p.health === 'linked' || p.health === 'via-claude')
+    .filter((p) => working(p.health))
     .map(
       (p) =>
         `${p.tool}${p.place.kind === 'repo' ? ` in ${p.place.repo}` : ''}${
