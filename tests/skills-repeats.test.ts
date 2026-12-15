@@ -754,6 +754,76 @@ describe("a week's repeated work", () => {
 })
 
 describe('a skill drafted from repeated work', () => {
+  it('asks for the commands as one Run block, and keeps its lines sourced and cleaned', async () => {
+    const { context, week } = setup()
+    const [shown] = await week()
+    const token = `ghp_${'a1B2'.repeat(9)}`
+    let prompt = ''
+    const calls = skillCalls(() => context, undefined, {
+      recapNow: async () => null,
+      write: async (asked) => {
+        prompt = asked
+        return {
+          answer: JSON.stringify({
+            name: 'release-notes',
+            description: 'Cut a release. Use when a version is ready.',
+            lines: [
+              { text: '## Run', from: [] },
+              { text: '$VERSION: the version to cut (1.2.0)', from: ['T1'] },
+              { text: '```bash', from: [] },
+              {
+                text: 'git log --oneline "v$PREVIOUS..HEAD"',
+                from: ['S1', 'S2'],
+              },
+              { text: 'pnpm check', from: ['S1', 'S2', 'S3'] },
+              { text: `GH_TOKEN=${token} gh pr create --fill`, from: ['S2'] },
+              { text: '```', from: [] },
+              { text: '## Checks', from: [] },
+              {
+                text: '- `pnpm check` exits 0; if not, stop and ask.',
+                from: ['S9'],
+              },
+            ],
+          }),
+          by: 'claude',
+        }
+      },
+    })
+    const draft = (await calls['pacenote:skills:draft']!(
+      shown!.id
+    )) as SkillDraft
+    // The ask: one bash block under Run, placeholders, checks as commands
+    expect(prompt).toContain('"## Run" heading as ONE fenced ```bash block')
+    expect(prompt).toContain('named placeholder ($VERSION, $BRANCH...)')
+    expect(prompt).toContain('"## Checks" heading')
+    expect(prompt).toContain('stops and asks the user when a check fails')
+    expect(prompt).toContain(
+      '(curl ... | sh), sudo, rm -rf with a variable, or eval'
+    )
+    expect(prompt).toContain(
+      'no fixed sequence of commands, write no Run block'
+    )
+    expect(prompt).not.toContain('leave out one-off details')
+    // The block comes back as written, its token out
+    const lines = draft.text.split('\n')
+    const at = (text: string) => lines.indexOf(text) + 1
+    expect(draft.text).not.toContain(token)
+    expect(draft.text).toContain('pnpm check\n')
+    const command = lines.find((l) => l.endsWith('gh pr create --fill'))!
+    expect(command).toMatch(/^GH_TOKEN=\[.+\] gh pr create --fill$/)
+    expect(draft.takenOut).toContainEqual(
+      expect.objectContaining({ kind: 'token', line: at(command) })
+    )
+    // Each command line keeps its sources; the check naming none is marked
+    const source = (text: string) =>
+      draft.lines.find((l) => l.line === at(text))
+    expect(source('pnpm check')?.from).toMatch(/,.*,/)
+    expect(source('pnpm check')?.unsourced).toBeUndefined()
+    expect(
+      source('- `pnpm check` exits 0; if not, stop and ask.')?.unsourced
+    ).toBe(true)
+  })
+
   it('asks your AI with the sessions only, Slack titles marked as data', async () => {
     const { context, week } = setup()
     const [shown] = await week()

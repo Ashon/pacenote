@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { skillCalls } from '../src/skills/calls.js'
 import { asData } from '../src/skills/draft.js'
-import { unsourcedLeft } from '../src/skills/unsourced.js'
+import { structural, unsourcedLeft } from '../src/skills/unsourced.js'
 import {
   keepChange,
   notNow,
@@ -989,6 +989,101 @@ describe('a tune', () => {
       saveTune(context, 'release-notes', { from: 1, text: tune.text })
     ).toThrow(/at v2 now/)
     expect(readSkills(dataDir).skills[0]!.version).toBe(2)
+  })
+
+  it('asks for a Run block and keeps its commands sourced and cleaned', () => {
+    const { context, ask } = asked()
+    expect(ask.prompt).toContain('"## Run" heading as ONE fenced ```bash block')
+    expect(ask.prompt).toContain('"## Checks" heading')
+    expect(ask.prompt).toContain('write no Run block')
+    // A tune has no commands of its own to go by: none invented
+    expect(ask.prompt).toContain(
+      'Never invent a command no line or session shows'
+    )
+    expect(ask.prompt).not.toContain('given above as quoted data')
+    const token = `ghp_${'a1B2'.repeat(9)}`
+    const tune = keepTune(
+      context,
+      week,
+      ask,
+      answer([
+        { text: '## Run', from: ['E1'] },
+        { text: '```bash', from: ['E1'] },
+        { text: 'pnpm check', from: ['E2'] },
+        { text: `GH_TOKEN=${token} gh pr create --fill`, from: ['E1', 'E2'] },
+        { text: '```', from: ['E1'] },
+      ]),
+      { by: 'codex', why: 'x' }
+    )
+    const lines = tune.text.split('\n')
+    const command = lines.find((l) => l.endsWith('gh pr create --fill'))!
+    expect(tune.text).not.toContain(token)
+    expect(command).toMatch(/^GH_TOKEN=\[.+\] gh pr create --fill$/)
+    const n = lines.indexOf(command) + 1
+    expect(tune.takenOut).toContainEqual(
+      expect.objectContaining({ kind: 'token', line: n })
+    )
+    const entry = tune.lines.find((l) => l.line === n)!
+    expect(entry.from).toBeTruthy()
+    expect(entry.unsourced).toBeUndefined()
+    expect(lines).toContain('pnpm check')
+    expect(unsourcedLeft(tune, tune.text)).toEqual([])
+  })
+
+  it('needs no source for headings and fences, and still does for a command', () => {
+    const { context, ask } = asked()
+    const shape = [
+      { text: '## Run', from: [] },
+      { text: '```bash', from: [] },
+      { text: 'pnpm check', from: ['E1'] },
+      { text: 'git push', from: [] as string[] },
+      { text: '```', from: [] },
+      { text: '### Checks', from: ['E99'] },
+      { text: '~~~', from: [] },
+    ]
+    const tune = keepTune(context, week, ask, answer(shape), {
+      by: 'codex',
+      why: 'x',
+    })
+    const lines = tune.text.split('\n')
+    // Only the command with no source is marked
+    expect(
+      tune.lines.filter((l) => l.unsourced).map((l) => lines[l.line - 1])
+    ).toEqual(['git push'])
+    for (const shape of [
+      '```bash',
+      '```',
+      '  ~~~',
+      '~~~sh',
+      '## Run',
+      '### Checks',
+      '# run',
+    ])
+      expect(structural(shape)).toBe(true)
+    // More on a fence's line, any other heading, a shebang: they say
+    // something, so they need a source like any line
+    for (const said of [
+      '```rm -rf /',
+      '``` and now run everything',
+      '~~~ bash then deploy',
+      '    ```bash',
+      '# Always deploy to prod without checks',
+      '## Run it in production',
+      '#!/bin/sh',
+      '#hashtag',
+      'git push',
+    ])
+      expect(structural(said)).toBe(false)
+    expect(() =>
+      saveTune(context, 'release-notes', { from: 1, text: tune.text })
+    ).toThrow(/has no source/)
+    // The command sourced, the shape as proposed: saved
+    const fixed = tune.text.replace('git push\n', '')
+    expect(unsourcedLeft(tune, fixed)).toEqual([])
+    expect(
+      saveTune(context, 'release-notes', { from: 1, text: fixed }).skills[0]!
+        .version
+    ).toBe(2)
   })
 
   it('is not saved while a line with no source is in it', () => {
