@@ -340,7 +340,7 @@ function CopyButton({ view }: { view: RecapView }) {
       <DropdownMenuContent align="end">
         {formats.map(([format, label, hint]) => (
           <DropdownMenuItem key={format} onSelect={() => void copy(format)}>
-            <span className="flex flex-col">
+            <span className="flex flex-col gap-0.5">
               {label}
               <span className="text-meta text-muted-foreground">{hint}</span>
             </span>

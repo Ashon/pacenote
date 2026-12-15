@@ -111,7 +111,6 @@ export function NewTask({
               {choices.map((choice) => (
                 <DropdownMenuItem
                   key={choice.id}
-                  className="h-auto py-1.5"
                   onSelect={() => setPicked(choice)}
                 >
                   <Check
@@ -119,7 +118,7 @@ export function NewTask({
                       project?.id === choice.id ? 'text-primary' : 'invisible'
                     }
                   />
-                  <span className="flex min-w-0 flex-col">
+                  <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate">{choice.name}</span>
                     <span className="truncate font-mono text-meta text-muted-foreground">
                       {choice.repo}
@@ -129,12 +128,9 @@ export function NewTask({
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="h-auto py-1.5"
-                onSelect={() => setPicked(null)}
-              >
+              <DropdownMenuItem onSelect={() => setPicked(null)}>
                 <Check className={project ? 'invisible' : 'text-primary'} />
-                <span className="flex flex-col">
+                <span className="flex flex-col gap-0.5">
                   <span>{t.noProject}</span>
                   <span className="text-meta text-muted-foreground">
                     {t.keptHere}
