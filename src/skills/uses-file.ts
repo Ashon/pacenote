@@ -25,8 +25,17 @@ export interface SkillOffer {
   skills: { name: string; version: number }[]
 }
 
-/** A session's use of a skill, as kept: matched, it fit but was not named */
-export type KeptSkill = SessionSkill & { matched?: boolean }
+/**
+ * A session's use of a skill, as kept: matched, it fit but was not named and
+ * not loaded; fit, it was loaded where it fit, not named. Named (offered)
+ * means it fit.
+ */
+export type KeptSkill = SessionSkill & {
+  matched?: boolean
+  fit?: true
+  /** You typed /name: not loaded by the agent */
+  typed?: true
+}
 
 export interface SessionUses {
   tool: SkillTool
@@ -36,6 +45,11 @@ export interface SessionUses {
   task?: string
   /** Its task was closed while it ran */
   closed?: boolean
+  /**
+   * Which skills fit its task is kept (offered, matched or fit): one loaded
+   * with none of those was loaded on work it does not fit
+   */
+  fits?: true
   skills: KeptSkill[]
 }
 
@@ -188,6 +202,8 @@ export function sessionSkills(
     .map((skill) => {
       const shown: KeptSkill = { ...skill }
       delete shown.matched
+      delete shown.fit
+      delete shown.typed
       return shown
     })
 }

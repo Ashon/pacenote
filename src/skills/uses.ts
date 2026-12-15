@@ -173,6 +173,15 @@ export function sessionUses(input: SessionInput): KeptSkill[] {
       skipped,
       added,
       ...(!invoked && !offer ? { matched: true } : {}),
+      // You typed /name each time: your choice, not the agent's
+      ...(invoked &&
+      counted.filter((u) => u.name === name).every((u) => u.typed)
+        ? { typed: true as const }
+        : {}),
+      // Loaded where it fit, not named to it: the fit is kept too
+      ...(invoked && !offer && input.matched.includes(name)
+        ? { fit: true as const }
+        : {}),
     }
   })
 }
@@ -303,6 +312,7 @@ export function recordUses(
       lastAt: session.lastAt,
       ...(session.task ? { task: session.task } : {}),
       ...(closed ? { closed } : {}),
+      ...(task ? { fits: true as const } : {}),
       skills: used,
     })
   }

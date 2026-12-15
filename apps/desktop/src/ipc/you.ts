@@ -1,4 +1,6 @@
+import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
+import path from 'node:path'
 import {
   getLocale,
   localized,
@@ -34,6 +36,11 @@ import { refusalOf } from '../own-ai.js'
 import { writeRecap } from '../recap-writer.js'
 import type { SessionIndex } from '../session-index.js'
 import { weekRepeats } from '../../../../src/skills/week.js'
+import { recapSkills } from '../../../../src/skills/recap-skills.js'
+import { REVIEW_FILE } from '../../../../src/skills/review-file.js'
+import { SKILLS_FILE } from '../../../../src/skills/store.js'
+import { USES_FILE } from '../../../../src/skills/uses-file.js'
+import type { SkillUsesRefresher } from '../skill-uses.js'
 import type { Desktop } from './context.js'
 import type { Ipc } from './gate.js'
 import { DAY } from '../../../../src/time.js'
@@ -49,7 +56,8 @@ export function registerYouIpc(
   ipc: Ipc,
   desktop: Desktop,
   /** Your sessions' logs, for a week's repeated work (src/skills/week.ts) */
-  index: SessionIndex
+  index: SessionIndex,
+  skillUses?: SkillUsesRefresher
 ): {
   recapNow: (period: RecapPeriod, key: string) => Promise<RecapView | null>
 } {
@@ -118,7 +126,22 @@ export function registerYouIpc(
   // counted again at most every minute; Write it up asks Claude Code with no
   // tools, only when you click it.
   const RECAP_EVERY_MS = 60_000
-  const recaps = new Map<string, { view: RecapView; at: number }>()
+  const recaps = new Map<
+    string,
+    { view: RecapView; at: number; skills: string }
+  >()
+  // What the recap says of your skills changes with these: a recap kept
+  // before one changed is counted again (a saved tune, Not now, a new use)
+  const skillsStamp = () =>
+    [SKILLS_FILE, USES_FILE, REVIEW_FILE]
+      .map((name) => {
+        try {
+          return statSync(path.join(dataDir, name)).mtimeMs
+        } catch {
+          return 0
+        }
+      })
+      .join(':')
   const periodOf = (value: unknown): RecapPeriod | undefined =>
     RECAP_PERIODS.find((period) => period === value)
   const recapRuns = (since: Date) =>
@@ -177,10 +200,25 @@ export function registerYouIpc(
       const repeated = await repeatsOf(counted.view)
       if (repeated.length) counted.view.repeated = repeated
     }
+    // What the week and the month say of your skills (phase 4)
+    if (counted && (period === 'week' || period === 'month'))
+      try {
+        await skillUses?.refresh()
+        Object.assign(
+          counted.view,
+          recapSkills(
+            { dataDir, home: homedir(), locale: getLocale() },
+            counted.view
+          )
+        )
+      } catch (error) {
+        log.warn(`Could not review skills in ${counted.view.key}`, error)
+      }
     if (counted)
       recaps.set(`${getLocale()}:${period}:${key}`, {
         view: counted.view,
         at: Date.now(),
+        skills: skillsStamp(),
       })
     return counted
   }
@@ -192,7 +230,12 @@ export function registerYouIpc(
         ? key
         : periodKey(which, new Date())
     const kept = recaps.get(`${getLocale()}:${which}:${at}`)
-    if (kept && Date.now() - kept.at < RECAP_EVERY_MS) return kept.view
+    if (
+      kept &&
+      Date.now() - kept.at < RECAP_EVERY_MS &&
+      kept.skills === skillsStamp()
+    )
+      return kept.view
     return (await countRecapNow(which, at))?.view ?? null
   })
   const writeRecapNow = async (period: unknown, key: unknown) => {

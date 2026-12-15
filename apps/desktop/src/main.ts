@@ -1101,7 +1101,6 @@ function registerIpc(): void {
     macs: () => macs,
     historyMcp: paths.historyMcp,
   })
-  const you = registerYouIpc(ipc, desktop, sessions.index)
   // How your sessions use your skills, read from their logs (H14)
   const usesOfSkills = skillUses({
     dataDir,
@@ -1109,6 +1108,7 @@ function registerIpc(): void {
     opencode: opencodeSessions,
     warn: (message) => log.warn(message),
   })
+  const you = registerYouIpc(ipc, desktop, sessions.index, usesOfSkills)
   registerSkillsIpc(ipc, desktop, you, usesOfSkills)
   registerSessionsIpc(ipc, desktop, {
     sessions,

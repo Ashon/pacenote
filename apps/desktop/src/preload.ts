@@ -237,6 +237,12 @@ const bridge = {
     uses: (name) => ipcRenderer.invoke('pacenote:skills:uses', name),
     feedback: (session, items) =>
       ipcRenderer.invoke('pacenote:skills:feedback', session, items),
+    notNow: (id) => ipcRenderer.invoke('pacenote:skills:not-now', id),
+    tune: (name, again) =>
+      ipcRenderer.invoke('pacenote:skills:tune', name, again),
+    saveTune: (name, saved) =>
+      ipcRenderer.invoke('pacenote:skills:save-tune', name, saved),
+    keepTune: (id) => ipcRenderer.invoke('pacenote:skills:keep-tune', id),
   },
   // Sessions: the sessions on this Mac, opening one, and its log
   sessions: {

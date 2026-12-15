@@ -126,6 +126,8 @@ export interface SkillView extends SkillRecord {
   places: SkillPlaceView[]
   /** Sessions that used it in the last 30 days (src/skills/uses.ts) */
   uses30: number
+  /** A change your AI proposed, kept for its version (review.ts) */
+  tune?: { why: string }
 }
 
 /** A tool on this Mac and its own skills folder */
@@ -304,4 +306,123 @@ export interface SkillUseRow {
 export interface SkillUses {
   summary: string
   uses: SkillUseRow[]
+}
+
+// Review and tuning (phase 4, src/skills/review.ts, tune.ts): what the
+// recap says of your skills, a change your AI proposes from how sessions
+// used one, and how it went after
+
+/** Why a skill needs a look */
+export type SkillLookKind =
+  | 'not-invoked'
+  | 'wrong-work'
+  | 'skipped'
+  | 'added'
+  | 'wider'
+  | 'together'
+  | 'unused'
+
+/** A session behind a look, newest first */
+export interface SkillEvidence {
+  session: { tool: SkillTool; id: string }
+  at: string
+  task?: { id: string; title: string }
+  note: string
+}
+
+/** A skill the week's recap asks you to look at (at most two) */
+export interface SkillLook {
+  /** `${week}:${skill}:${kind}`: what Not now takes */
+  id: string
+  skill: string
+  version: number
+  area?: { id: string; name: string }
+  kind: SkillLookKind
+  /** The signal, in the app's words */
+  line: string
+  evidence: SkillEvidence[]
+  /**
+   * tune: your AI proposes a change; rest: rest it; scope: widen its scope;
+   * none: open the skill
+   */
+  offer: 'tune' | 'rest' | 'scope' | 'none'
+  /** wider: where it was used outside its scope */
+  areas?: { id: string; name: string }[]
+  /** together: the skill it is used with */
+  with?: string
+  lastUsed?: string
+  /** Where it is linked */
+  tools?: SkillTool[]
+}
+
+/** A change to a skill your AI proposes from how sessions used it */
+export interface SkillTune {
+  skill: string
+  /** The version it changes */
+  from: number
+  /** SKILL.md at that version */
+  was: string
+  /** SKILL.md as proposed */
+  text: string
+  /** The CLI that wrote it */
+  by: string
+  switched?: Switch
+  /** Where each changed line of text came from (unchanged lines: none) */
+  lines: { line: number; from: string; unsourced?: true }[]
+  takenOut: TakenOut[]
+  /** One line on why, for the detail and the version's history */
+  why: string
+  at: string
+}
+
+/** A row of the before/after comparison */
+export interface SkillAfterRow {
+  kind: 'fit' | 'steps' | 'added' | 'helped'
+  before: string
+  after: string
+  /** null: the same, or one side has nothing to say */
+  better: boolean | null
+}
+
+/** How a changed skill did in the two weeks after, against the two before */
+export interface SkillAfter {
+  /** `${week}:${skill}:${to}`: what Keep takes */
+  id: string
+  skill: string
+  from: number
+  to: number
+  /** When it changed */
+  since: string
+  /** What changed, in a line */
+  change: string
+  rows: SkillAfterRow[]
+  /** More rows worse than better: Back to v<from> is offered first */
+  worse: boolean
+  /** Sessions on each side to compare; false: rows are empty */
+  enough: boolean
+  /** 'From 9 sessions and what you said at 7 wrap-ups', or not enough */
+  source: string
+}
+
+/** A skill's month, for the monthly recap's table */
+export interface SkillMonthRow {
+  skill: string
+  version: number
+  area?: { id: string; name: string }
+  /** Sessions that loaded it this month, and the month before */
+  uses: number
+  was: number
+  /** Its steps the sessions followed, 0-100; null: none to check */
+  steps: number | null
+  helped: [number, number]
+  /** Sessions it fit that went without it */
+  notUsed: number
+  /** What to fix next, or that nothing needs to */
+  next: string
+  verdict: 'working' | 'tune' | 'rest'
+}
+
+export interface SkillsMonth {
+  summary: string
+  rows: SkillMonthRow[]
 }

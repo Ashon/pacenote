@@ -30,14 +30,14 @@ export function registerSkillsIpc(
   const { dataDir, ownAi, ownWork, opencodeRun, log } = desktop
   // A skill from repeated work: drafted by the CLI that does Pacenote's own
   // work, headless with no tools, falling back as Write it up does
-  const write = async (prompt: string) => {
+  const write = async (prompt: string, title = 'Pacenote: draft a skill') => {
     const ran = await ownAi.run(async (cli) => {
       const { output, failed } = await runPlainWork({
         ...ownWork(cli),
         opencode: opencodeRun(),
         spent: (usage) => keepSpent(dataDir, 'skill', usage),
         prompt,
-        title: 'Pacenote: draft a skill',
+        title,
       })
       if (output && 'text' in output) return { text: output.text }
       const name = CLI_NAMES[cli]
@@ -81,6 +81,11 @@ export function registerSkillsIpc(
   handle('pacenote:skills:different-work')
   handle('pacenote:skills:dismiss')
   handle('pacenote:skills:draft')
+  // The recap's review of your skills (phase 4)
+  handle('pacenote:skills:not-now')
+  handle('pacenote:skills:tune')
+  handle('pacenote:skills:save-tune')
+  handle('pacenote:skills:keep-tune')
   // How sessions used a skill, and what you said of them (H9, H15)
   if (uses) {
     handle('pacenote:skills:uses')

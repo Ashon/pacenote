@@ -47,6 +47,7 @@ import type {
   SkillDetail,
   SkillDraft,
   SkillFeedback,
+  SkillTune,
   SkillPlace,
   SkillScope,
   SkillState,
@@ -552,6 +553,27 @@ export interface DesktopBridge {
       session: string,
       items: SkillFeedback[]
     ): Promise<Record<string, never> | { error: string }>
+    // The recap's review of your skills (phase 4)
+    /**
+     * Not now on a look (SkillLook.id): its signal stays quiet until a new
+     * session says it; the week's recap again
+     */
+    notNow(id: string): Promise<RecapView | { error: string }>
+    /**
+     * Your AI's proposed change to a skill, from how sessions used it: the
+     * one kept for its version, at once, unless again (a minute or two)
+     */
+    tune(name: string, again?: boolean): Promise<SkillTune | { error: string }>
+    /**
+     * Saves the change as you left it (text: the whole SKILL.md) as version
+     * from + 1; refused when the skill moved past from
+     */
+    saveTune(
+      name: string,
+      saved: { from: number; text: string }
+    ): Promise<SkillsView | { error: string }>
+    /** Keep on a comparison (SkillAfter.id): it is not shown again */
+    keepTune(id: string): Promise<RecapView | { error: string }>
   }
   /**
    * Sessions (src/sessions): the Claude Code and Codex sessions on this Mac,

@@ -251,9 +251,9 @@ const FINDS: Find[] = [
   {
     kind: 'token',
     // A value said to be a secret, letters only or not: after token, key,
-    // secret, password or Bearer
+    // secret, password or Bearer; not where it is read from (process.env.X)
     pattern:
-      /\b(?:api[_-]?key|access[_-]?key|secret|token|password|passwd|pwd|bearer|authorization)\b["']?\s*(?:[:=]|\s)\s*["']?([A-Za-z0-9_\-./+=]{15,}[A-Za-z0-9_\-/+=])/gi,
+      /\b(?:api[_-]?key|access[_-]?key|secret|token|password|passwd|pwd|bearer|authorization)\b["']?\s*(?:[:=]|\s)\s*["']?(?!(?:process\.)?env\.|os\.environ)([A-Za-z0-9_\-./+=]{15,}[A-Za-z0-9_\-/+=])/gi,
     group: 1,
   },
   {

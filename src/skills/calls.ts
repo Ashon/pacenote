@@ -27,6 +27,8 @@ import {
 } from './store.js'
 import type { SkillTool } from './types.js'
 import { skillUses } from './uses.js'
+import { keepChange, notNow, reviewInput, tuneWhy } from './recap-skills.js'
+import { keepTune, keptTune, saveTune, tuneAsk, tunedSkill } from './tune.js'
 import { cleanFeedback, recordFeedback, sessionKey } from './uses-file.js'
 
 /**
@@ -45,7 +47,9 @@ export interface RepeatDeps {
    * (falling back as it does), or why it could not
    */
   write: (
-    prompt: string
+    prompt: string,
+    /** What the run is called where it shows (a draft's by default) */
+    title?: string
   ) => Promise<
     { answer: string; by: string; switched?: Switch } | { error: string }
   >
@@ -147,6 +151,7 @@ export function skillCalls(
       return view(c)
     }),
     ...(repeats ? repeatCalls(answer, repeats) : {}),
+    ...(repeats ? reviewCalls(answer, repeats) : {}),
     ...(uses ? useCalls(answer, uses) : {}),
   }
 }
@@ -229,6 +234,45 @@ function repeatCalls(
         description: check.line(d.description, c.locale),
         text: check.text(d.text, c.locale),
         scope: check.scope(d.scope, c.locale),
+      })
+    }),
+  }
+}
+
+/** The recap's review of your skills (phase 4): looks, tunes, comparisons */
+function reviewCalls(
+  answer: (
+    run: (context: SkillsContext, ...args: unknown[]) => unknown
+  ) => SkillCall,
+  { recapNow, write }: RepeatDeps
+): Record<string, SkillCall> {
+  const recap = async (c: SkillsContext, week: string) =>
+    (await recapNow(week)) ?? { error: localized(text, c.locale).noRepeat }
+  return {
+    'pacenote:skills:not-now': answer((c, id) => recap(c, notNow(c, id))),
+    'pacenote:skills:keep-tune': answer((c, id) => recap(c, keepChange(c, id))),
+    'pacenote:skills:tune': answer(async (c, name, again) => {
+      const skill = tunedSkill(c, check.name(name, c.locale))
+      if (!check.flag(again, c.locale)) {
+        const kept = keptTune(c.dataDir, skill)
+        if (kept) return kept
+      }
+      const input = reviewInput(c)
+      const ask = tuneAsk(c, skill.name, input.uses, input.titleOf)
+      const { week, why } = tuneWhy(c, skill.name)
+      const wrote = await write(ask.prompt, 'Pacenote: tune a skill')
+      if ('error' in wrote) return wrote
+      return keepTune(c, week, ask, wrote.answer, {
+        by: wrote.by,
+        ...(wrote.switched ? { switched: wrote.switched } : {}),
+        why,
+      })
+    }),
+    'pacenote:skills:save-tune': answer((c, name, saved) => {
+      const d = (saved ?? {}) as Record<string, unknown>
+      return saveTune(c, check.name(name, c.locale), {
+        from: check.version(d.from, c.locale),
+        text: check.text(d.text, c.locale),
       })
     }),
   }

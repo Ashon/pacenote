@@ -1,3 +1,4 @@
+import { changeReview, readReview, tuneApplies } from './review-file.js'
 import { uses30 } from './uses-file.js'
 import {
   cpSync,
@@ -73,7 +74,11 @@ export function readSkills(dataDir: string): SkillsFile {
   }
 }
 
-function changeSkills<T>(dataDir: string, change: (file: SkillsFile) => T): T {
+/** Changes skills.json under its lock */
+export function changeSkills<T>(
+  dataDir: string,
+  change: (file: SkillsFile) => T
+): T {
   return withFileLock(fileOf(dataDir), () => {
     const file = readSkills(dataDir)
     const result = change(file)
@@ -136,14 +141,23 @@ export function skillsView(
   const file = readSkills(dataDir)
   const areas = new Map(readYou(dataDir).areas.map((a) => [a.id, a.name]))
   const used = uses30(dataDir, Date.parse(nowOf(context)))
+  const tunes = readReview(dataDir).tunes
+  // A change proposed for the skill as it is: its version, its text
+  const tuneFor = (skill: SkillRecord) => {
+    const tune = tunes[skill.name]?.tune
+    return tune && tuneApplies(dataDir, skill, tune) ? tune : undefined
+  }
   const skills = file.skills.map((skill): SkillView => {
     const areaName =
       skill.scope.kind === 'area' ? areas.get(skill.scope.area) : undefined
+    const tune = tuneFor(skill)
     return {
       ...skill,
       ...(areaName ? { areaName } : {}),
       places: placeViews(context, skill),
       uses30: used.get(skill.name) ?? 0,
+      // A change your AI proposed for the version it is at
+      ...(tune ? { tune: { why: tune.why } } : {}),
     }
   })
   const kept = new Set(file.skills.map((s) => s.name))
@@ -224,10 +238,13 @@ export function editSkill(
   context: SkillsContext,
   name: string,
   skillMd: string,
-  change: { by?: 'you' | 'pace'; why?: string } = {}
+  change: { by?: 'you' | 'pace'; why?: string; expect?: number } = {}
 ): SkillRecord {
   return changeSkills(context.dataDir, (file) => {
     const skill = skillOf(file, name, context)
+    // Saved for a version: refused when it moved on meanwhile
+    if (change.expect !== undefined && skill.version !== change.expect)
+      throw new SkillError(words(context).moved(skill.version))
     const parsed = parseSkill(skillMd)
     const t = words(context)
     if (parsed.name !== name) throw new SkillError(t.renamed(name))
@@ -329,6 +346,11 @@ export function setSkillState(
   state: SkillState,
   why?: string
 ): SkillRecord {
+  // A deleted skill's proposed change goes with it
+  if (state === 'deleted')
+    changeReview(context.dataDir, (file) => {
+      delete file.tunes[name]
+    })
   return changeSkills(context.dataDir, (file) => {
     const skill = skillOf(file, name, context)
     const at = nowOf(context)

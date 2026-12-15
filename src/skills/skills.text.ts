@@ -12,6 +12,8 @@ const en = {
   renamed: (name: string) =>
     `SKILL.md has to keep the name "${name}": the tools find it by that name.`,
   noVersion: (version: number) => `Version ${version} isn't kept anymore.`,
+  moved: (version: number) =>
+    `The skill is at v${version} now: it changed meanwhile.`,
   notFound: 'That skill is no longer there.',
   taken: (name: string) =>
     `A skill of yours named "${name}" is already there, so nothing was linked.`,
@@ -62,6 +64,7 @@ const ko: typeof en = {
   renamed: (name) =>
     `SKILL.md의 이름은 "${name}"(으)로 두어야 해요: 도구가 그 이름으로 찾아요.`,
   noVersion: (version) => `${version}번째 판은 더 이상 남아 있지 않아요.`,
+  moved: (version) => `스킬이 그사이 바뀌어 이제 v${version}이에요.`,
   notFound: '그 스킬이 더 이상 거기 없어요.',
   taken: (name) => `"${name}"(이)라는 내 스킬이 이미 있어서 연결하지 않았어요.`,
   noFolder: (repo) => `이 Mac에 ${repo} 폴더가 없어요.`,
