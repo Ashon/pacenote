@@ -2,7 +2,7 @@ import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { ToolMark } from '@/components/sessions/tool-mark'
 import { formatShortDay } from '@/lib/format'
 import { useText } from '@/lib/i18n'
-import { useSkillUses } from '@/lib/skill-use'
+import { sessionHref, useSkillUses } from '@/lib/skill-use'
 import { text } from './skill-uses.text'
 
 export { text as usesText }
@@ -38,7 +38,7 @@ export function UsedInSessions({ name }: { name: string }) {
               </span>
               <ToolMark tool={use.session.tool} className="size-3.5 shrink-0" />
               <a
-                href={`#/sessions/${encodeURIComponent(use.session.id)}`}
+                href={sessionHref(use.session)}
                 className="min-w-0 flex-1 truncate hover:text-primary"
               >
                 {use.task?.title ?? t.session}

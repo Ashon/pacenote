@@ -45,6 +45,7 @@ import { useChangeSkills, useSkill, useSkills } from '@/lib/skills'
 import { cn, go } from '@/lib/utils'
 import { useYou } from '@/lib/you'
 import { Page } from '../page'
+import { TuneWaiting } from './skill-review'
 import { UsedInSessions, usesText } from './skill-uses'
 import { text } from './skills-page.text'
 import { YouTabs } from './you-tabs'
@@ -614,6 +615,7 @@ function SkillBody({
             {skill.description}
           </p>
         </div>
+        <TuneWaiting skill={skill} />
         <InlineError error={error} />
         <section aria-label={t.tools} className="rounded-xl bg-well px-4 py-3">
           <h3 className="text-meta text-muted-foreground">{t.tools}</h3>

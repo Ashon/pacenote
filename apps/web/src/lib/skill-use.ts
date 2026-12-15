@@ -35,3 +35,7 @@ export function useSkillUses(name: string | undefined) {
     enabled: Boolean(name && bridge),
   })
 }
+
+/** A session's page, by the id Sessions keeps it under: tool:session */
+export const sessionHref = (session: { tool: string; id: string }) =>
+  `#/sessions/${encodeURIComponent(`${session.tool}:${session.id}`)}`

@@ -1,4 +1,4 @@
-import { CLI_NAMES, cliOrder, isOwnCli, type OwnCli } from '@src/tasks/own-ai'
+import { CLI_NAMES, isOwnCli } from '@src/tasks/own-ai'
 import type { SkillScope } from '@src/skills/types'
 import type { RecapView } from '@src/you/types'
 import {
@@ -6,12 +6,10 @@ import {
   CircleCheck,
   Repeat2,
   RotateCcw,
-  TriangleAlert,
   Undo2,
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { PaceSpinner } from '@/components/pace-spinner'
 import { ToolMark } from '@/components/sessions/tool-mark'
 import { Button } from '@/components/ui/button'
 import {
@@ -40,6 +38,7 @@ import {
 import { useSkills } from '@/lib/skills'
 import { cn, go } from '@/lib/utils'
 import { switchLine } from '../settings/own-ai-status'
+import { LineSources, TakenOutList, WritingBlock } from './draft-parts'
 import { text } from './repeated-work.text'
 import { installedTools, ToolLine } from './skills-page'
 
@@ -54,8 +53,11 @@ export function RepeatedWorkCards({ view }: { view: RecapView }) {
   const works = repeatedOf(view)
   // Said Later: gone from this recap until it is opened again
   const [later, setLater] = useState<string[]>([])
+  // The sheet outlives its card: once saved, the recap read again no
+  // longer has the work
+  const [drafting, setDrafting] = useState<RepeatedWork>()
   const shown = works.filter((work) => !later.includes(work.id))
-  if (shown.length === 0) return null
+  if (shown.length === 0 && !drafting) return null
   return (
     <>
       {shown.map((work) => (
@@ -63,8 +65,16 @@ export function RepeatedWorkCards({ view }: { view: RecapView }) {
           key={work.id}
           work={work}
           onLater={() => setLater([...later, work.id])}
+          onDraft={() => setDrafting(work)}
         />
       ))}
+      {drafting && (
+        <DraftSheet
+          work={drafting}
+          open
+          onClose={() => setDrafting(undefined)}
+        />
+      )}
     </>
   )
 }
@@ -83,14 +93,15 @@ const counted = (work: RepeatedWork) => {
 function RepeatedCard({
   work,
   onLater,
+  onDraft,
 }: {
   work: RepeatedWork
   onLater: () => void
+  onDraft: () => void
 }) {
   const t = useText(text)
   const repeated = useRepeated()
   const [open, setOpen] = useState(false)
-  const [drafting, setDrafting] = useState(false)
   const [error, setError] = useState<string>()
   const count = counted(work)
   const sessions = work.tasks.reduce((n, task) => n + task.sessions.length, 0)
@@ -153,7 +164,7 @@ function RepeatedCard({
       <InlineError error={error} className="mt-2" />
       {repeated.ready && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => setDrafting(true)}>
+          <Button size="sm" onClick={() => onDraft()}>
             {t.makeSkill}
           </Button>
           <Button size="sm" variant="ghost" onClick={onLater}>
@@ -172,11 +183,6 @@ function RepeatedCard({
           </span>
         </div>
       )}
-      <DraftSheet
-        work={work}
-        open={drafting}
-        onClose={() => setDrafting(false)}
-      />
     </section>
   )
 }
@@ -364,17 +370,6 @@ function DraftSheet({
   )
 }
 
-/** The AI that writes first now, as Write it up names it */
-function useWriter(): OwnCli | undefined {
-  const [writer, setWriter] = useState<OwnCli>()
-  useEffect(() => {
-    void window.pacenoteDesktop?.ai.now().then((now) => {
-      if (now) setWriter(cliOrder(now.chosen, now.fallback, now.state)[0])
-    })
-  }, [])
-  return writer
-}
-
 /** name and description from SKILL.md's frontmatter */
 const frontmatter = (file: string, key: string) =>
   new RegExp(`^${key}:\\s*(.+)$`, 'm')
@@ -390,7 +385,6 @@ function DraftBody({
 }) {
   const t = useText(text)
   const repeated = useRepeated()
-  const writer = useWriter()
   const [draft, setDraft] = useState<SkillDraft>()
   const [file, setFile] = useState('')
   const [back, setBack] = useState<number[]>([])
@@ -421,28 +415,11 @@ function DraftBody({
   if (!draft)
     return (
       <div className="px-6 py-5">
-        {busy ? (
-          <div
-            aria-busy
-            className="flex items-start gap-3 rounded-xl bg-card-accent px-4 py-3.5"
-          >
-            <PaceSpinner writing />
-            <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
-              <span className="text-meta text-muted-foreground">
-                {t.writing(writer ? CLI_NAMES[writer] : t.yourAi)}
-              </span>
-              <span className="writing-line w-[92%]" />
-              <span className="writing-line w-[64%]" />
-            </div>
-          </div>
-        ) : (
-          <InlineError error={error} />
-        )}
+        {busy ? <WritingBlock /> : <InlineError error={error} />}
       </div>
     )
 
   const count = counted(work)
-  const lines = draft.text.split('\n')
   // An area's skill can go to all projects instead, and back
   const area = draft.scope.kind === 'area' ? work.area : undefined
   return (
@@ -469,88 +446,15 @@ function DraftBody({
           />
         </div>
         <div className="flex flex-col gap-4">
-          <section aria-label={t.sources}>
-            <h4 className="text-meta font-medium text-muted-foreground">
-              {t.sources}
-            </h4>
-            <ul className="mt-1.5 flex flex-col gap-1.5 rounded-xl bg-well px-3 py-2.5">
-              {draft.lines.map((source) => (
-                <li
-                  key={source.line}
-                  data-draft-line={source.line}
-                  data-unsourced={source.unsourced || undefined}
-                  className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2.5 text-meta"
-                >
-                  <span
-                    className="truncate font-mono"
-                    title={t.line(source.line)}
-                  >
-                    {lines[source.line - 1]?.trim() || t.line(source.line)}
-                  </span>
-                  {source.unsourced ? (
-                    <span className="flex gap-1.5 text-status-interrupted">
-                      <TriangleAlert className="mt-0.5 size-3 shrink-0" />
-                      {source.from}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">{source.from}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section aria-label={t.takenOut}>
-            <h4 className="text-meta font-medium text-muted-foreground">
-              {t.takenOut}
-            </h4>
-            {draft.takenOut.length === 0 ? (
-              <p className="mt-1 text-meta text-muted-foreground">
-                {t.nothingTakenOut}
-              </p>
-            ) : (
-              <>
-                <p className="mt-0.5 text-meta text-muted-foreground">
-                  {t.takenOutHint}
-                </p>
-                <ul className="mt-1.5 flex flex-col gap-1">
-                  {draft.takenOut.map((item, i) => (
-                    <li
-                      key={i}
-                      data-taken-out={item.kind}
-                      className="flex items-center gap-2.5 text-meta"
-                    >
-                      <span
-                        className={cn(
-                          'truncate font-mono',
-                          back.includes(i) && 'text-muted-foreground'
-                        )}
-                      >
-                        {item.kind === 'token' ? mask(item.text) : item.text}
-                      </span>
-                      <span className="min-w-0 flex-1 text-muted-foreground">
-                        {t.kinds[item.kind]}
-                      </span>
-                      {item.kind !== 'token' && !back.includes(i) && (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => {
-                            setFile(
-                              file.replaceAll(item.placeholder, item.text)
-                            )
-                            setBack([...back, i])
-                          }}
-                        >
-                          <RotateCcw />
-                          {t.putBack}
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
+          <LineSources lines={draft.lines} text={draft.text} edited={file} />
+          <TakenOutList
+            items={draft.takenOut}
+            back={back}
+            onPutBack={(item, i) => {
+              setFile(file.replaceAll(item.placeholder, item.text))
+              setBack([...back, i])
+            }}
+          />
         </div>
       </div>
       <footer className="flex flex-wrap items-center gap-3 border-t border-border px-6 py-3.5">
@@ -606,12 +510,6 @@ function DraftBody({
     </>
   )
 }
-
-/** A token's ends, so it can be told which one without showing it */
-const mask = (token: string) =>
-  token.length > 8
-    ? `${token.slice(0, 4)}${'•'.repeat(8)}${token.slice(-4)}`
-    : '•'.repeat(token.length)
 
 /** Saved: a draft in Skills, with the switches that put it in your tools */
 function Saved({ name, onClose }: { name: string; onClose: () => void }) {

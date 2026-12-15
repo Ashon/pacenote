@@ -33,7 +33,7 @@ import { addWork } from '../../src/tasks/work.js'
 import { addTasks, closeTask } from '../../src/tasks/write.js'
 import { withHub } from './support/hub.js'
 import { DRAFT_RULE, seedRepeatedWork } from './support/repeats.js'
-import { seedSkillUse } from './support/skill-uses.js'
+import { seedAfter, seedSkillLook, seedSkillUse } from './support/skill-uses.js'
 import { eventually, REPO } from './support/processes.js'
 import * as vm from './support/vm.js'
 import { vmUnsupported } from '../../src/sandbox/vm.js'
@@ -5450,6 +5450,106 @@ else fail('unexpected: ' + args.join(' '))
     await expect.poll(() => claude.getAttribute('aria-checked')).toBe('false')
     await row.waitFor()
   })
+
+  it('asks you to look at a skill whose step the sessions skip, tunes it with your AI to v2, says how v2 did in a later week, and takes it back', async () => {
+    world = await World.create([
+      {
+        match: 'Rewrite the skill so it matches how the work is really done',
+        answer: JSON.stringify({
+          description:
+            'Write the release notes for a cut and open its pull request.',
+          lines: [
+            { text: '# Release notes', from: ['L1'] },
+            { text: '', from: ['L2'] },
+            {
+              text: '1. Read what changed with `git log --oneline`.',
+              from: ['L3'],
+            },
+            { text: '2. Check the build with `pnpm check`.', from: ['L4'] },
+            { text: '3. Commit the notes with `git commit`.', from: ['L5'] },
+            {
+              text: '4. Always open the pull request with `gh pr create`, even for a small cut.',
+              from: ['E1'],
+            },
+          ],
+        }),
+      },
+    ])
+    const { home, root } = world
+    const now = Date.now()
+    // Its SKILL.md has CRLF line ends: the change shows only what your AI
+    // changed, and saves
+    const { skill } = seedSkillLook({
+      home: root,
+      dataDir: home,
+      now,
+      crlf: true,
+    })
+    const page = await launch(world, {
+      settings: ['TASKS=on', 'TASKS_LINK_SESSIONS=on'],
+      env: { FAKE_CLAUDE_DIR: world.claudeDir },
+    })
+    await page.evaluate("window.location.hash = '#/recap/week'")
+
+    // The week's recap: the skill, the step its sessions skip, and them
+    const look = page.locator(`[data-skill-look="${skill}"]`)
+    await look
+      .getByText('Your last 3 sessions skipped step 4 · gh pr create')
+      .waitFor({ timeout: 30_000 })
+    expect(await look.getAttribute('data-kind')).toBe('skipped')
+    await look.getByText('The 3 sessions').click()
+    await look.locator('[data-look-evidence="look-1"]').waitFor()
+    await look.scrollIntoViewIfNeeded()
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-look.png'),
+    })
+
+    // Tune it: your AI writes a change, shown against v1 with its sources
+    await look.getByRole('button', { name: 'Tune it' }).click()
+    const sheet = page.getByRole('dialog', { name: `Tune ${skill}` })
+    const added = sheet.locator('[data-diff="in"]')
+    await added.first().waitFor({ timeout: 60_000 })
+    expect(await added.allTextContents()).toEqual([
+      expect.stringContaining('Always open the pull request'),
+    ])
+    expect(await sheet.locator('[data-diff="out"]').allTextContents()).toEqual([
+      expect.stringContaining('Open a pull request with'),
+    ])
+    await sheet
+      .getByRole('region', { name: 'Where each line came from' })
+      .waitFor()
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-tune.png'),
+    })
+    await sheet.getByRole('button', { name: 'Save as v2' }).click()
+    await sheet.locator('[data-tuned="2"]').waitFor()
+    await sheet.getByRole('button', { name: 'Done' }).click()
+
+    // A later week: sessions on v2 followed every step, and helped
+    seedAfter({ dataDir: home, skill, now })
+    await page.reload()
+    await page.evaluate("window.location.hash = '#/recap/week'")
+    const after = page.locator(`[data-skill-after="${skill}"]`)
+    await after
+      .locator('[data-after-row="steps"]')
+      .getByText('100%')
+      .waitFor({ timeout: 30_000 })
+    await after.getByText('v2 since', { exact: false }).waitFor()
+    expect(await look.count()).toBe(0)
+    await after.scrollIntoViewIfNeeded()
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-after.png'),
+    })
+
+    // Back to v1: the skill reads as v1 did, and the card goes
+    await after.getByRole('button', { name: 'Back to v1' }).click()
+    await after.waitFor({ state: 'detached', timeout: 30_000 })
+    const file = (await page.evaluate(
+      `window.pacenoteDesktop.skills.get(${JSON.stringify(skill)})`
+    )) as { text: string }
+    expect(file.text).toContain('4. Open a pull request with `gh pr create`.')
+    expect(file.text).not.toContain('Always open')
+  }, 180_000)
 
   it("suggests a skill from the week's repeated work, drafts it with your AI on a click, and keeps it once saved", async () => {
     world = await World.create([])

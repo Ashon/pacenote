@@ -60,6 +60,7 @@ import { openAiSheet } from '@/lib/ai-sheet'
 import { taskHash, useTasks } from '@/lib/tasks'
 import { switchLine } from '../settings/own-ai-status'
 import { RepeatedWorkCards } from './repeated-work'
+import { SkillReviewCards, SkillsMonthTable } from './skill-review'
 import { PaceSpinner } from '../pace-spinner'
 import { text } from './recap-page.text'
 
@@ -420,6 +421,8 @@ function RecapBody({
         <AreasBody view={view} />
       )}
       {view.period === 'week' && <RepeatedWorkCards view={view} />}
+      {view.period === 'week' && <SkillReviewCards view={view} />}
+      {view.period === 'month' && <SkillsMonthTable view={view} />}
       {!empty && <Sources view={view} alone={alone} />}
     </div>
   )
