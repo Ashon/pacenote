@@ -33,6 +33,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { formatShortDay } from '@/lib/format'
 import { useLocale, useText } from '@/lib/i18n'
 import { aroundChanges, lineDiff } from '@/lib/line-diff'
+import { codeLines } from '@/lib/skill-code'
 import { useChangeSkills } from '@/lib/skills'
 import {
   aftersOf,
@@ -45,7 +46,12 @@ import {
 } from '@/lib/skill-tune'
 import { sessionHref } from '@/lib/skill-use'
 import { cn, go } from '@/lib/utils'
-import { LineSources, TakenOutList, WritingBlock } from './draft-parts'
+import {
+  LineSources,
+  SkillLine,
+  TakenOutList,
+  WritingBlock,
+} from './draft-parts'
 import { text } from './skill-review.text'
 
 const skillHash = (name: string) => `#/you/skills/${encodeURIComponent(name)}`
@@ -605,6 +611,9 @@ function TuneBody({
     )
 
   const diff = aroundChanges(lineDiff(tune.was, file))
+  // Lines in a fenced block (the Run block's commands), on each side
+  const codeWas = codeLines(tune.was)
+  const codeNow = codeLines(file)
   const changed = diff.some((line) => line && line.kind !== 'same')
   // A line no session is behind is not saved (saveTune refuses it too):
   // edit it or take it out. Its lines in the text, from 1, are marked.
@@ -666,7 +675,15 @@ function TuneBody({
                             ? '+'
                             : ''}
                       </span>
-                      <span>{line.text || ' '}</span>
+                      <SkillLine
+                        text={line.text || ' '}
+                        code={
+                          line.kind === 'out'
+                            ? codeWas.get(line.was)
+                            : codeNow.get(line.now)
+                        }
+                        className="justify-self-start"
+                      />
                     </li>
                   )
                 )}

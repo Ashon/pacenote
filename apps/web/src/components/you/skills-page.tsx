@@ -9,7 +9,15 @@ import {
   type SkillTool,
   type SkillView,
 } from '@src/skills/types'
-import { ChevronRight, Moon, Plus, Undo2, X } from 'lucide-react'
+import {
+  ChevronRight,
+  ExternalLink,
+  Moon,
+  Plus,
+  Sparkles,
+  Undo2,
+  X,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import type * as React from 'react'
 import { ToolMark } from '@/components/sessions/tool-mark'
@@ -41,11 +49,12 @@ import { SkeletonText } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { formatShortDay, homePath } from '@/lib/format'
 import { useText } from '@/lib/i18n'
+import { hasRunBlock } from '@/lib/skill-code'
 import { useChangeSkills, useSkill, useSkills } from '@/lib/skills'
 import { cn, go } from '@/lib/utils'
 import { useYou } from '@/lib/you'
 import { Page } from '../page'
-import { TuneWaiting } from './skill-review'
+import { TuneSheet, TuneWaiting } from './skill-review'
 import { UsedInSessions, usesText } from './skill-uses'
 import { text } from './skills-page.text'
 import { YouTabs } from './you-tabs'
@@ -139,6 +148,7 @@ export function SkillsPage({ open }: { open?: string }) {
           ))}
         </ul>
       )}
+      {view && <RunGuide />}
       {past.length > 0 && (
         <PastSkills
           skills={past}
@@ -179,6 +189,70 @@ function Intro() {
       <YouTabs value="skills" />
       <p className="text-body text-muted-foreground">{t.intro}</p>
     </div>
+  )
+}
+
+/** Text with `code` in it: the code set as code */
+function WithCode({ text: line }: { text: string }) {
+  return line.split('`').map((part, i) =>
+    i % 2 ? (
+      <code key={i} className="rounded-sm bg-muted px-1 font-mono">
+        {part}
+      </code>
+    ) : (
+      part
+    )
+  )
+}
+
+/**
+ * How a skill runs the same way each time: a Run block of exact commands
+ * and Checks of what each should give, the shape your AI drafts and tunes
+ * to; quiet, under the list, with the guide that says more
+ */
+export function RunGuide() {
+  const t = useText(text)
+  return (
+    <section
+      aria-label={t.runGuide}
+      data-run-guide
+      className="mt-6 rounded-xl bg-well px-4 py-3"
+    >
+      <h3 className="text-meta font-medium">{t.runGuide}</h3>
+      <p className="mt-1 text-meta text-muted-foreground">
+        <WithCode text={t.runGuideBody} />
+      </p>
+      <Button size="xs" variant="ghost" asChild className="mt-1 -ml-2">
+        <a href={t.guideUrl} target="_blank" rel="noreferrer">
+          {t.runGuideLink}
+          <ExternalLink />
+        </a>
+      </Button>
+    </section>
+  )
+}
+
+/** A skill with no Run block: its steps are words, not exact commands */
+function NoRunBlock({ skill }: { skill: string }) {
+  const t = useText(text)
+  const [open, setOpen] = useState(false)
+  return (
+    <p
+      data-no-run
+      className="mt-1 flex flex-wrap items-center gap-x-1 text-meta text-muted-foreground"
+    >
+      <WithCode text={t.noRun} />
+      <Button
+        size="xs"
+        variant="ghost"
+        className="text-foreground"
+        onClick={() => setOpen(true)}
+      >
+        <Sparkles />
+        {t.tuneIt}
+      </Button>
+      {open && <TuneSheet skill={skill} onClose={() => setOpen(false)} />}
+    </p>
   )
 }
 
@@ -684,6 +758,9 @@ function SkillBody({
               {t.skillFileHint}
             </span>
           </div>
+          {!skill.tune && !hasRunBlock(value) && (
+            <NoRunBlock skill={skill.name} />
+          )}
           <textarea
             aria-label={t.skillFile}
             value={value}

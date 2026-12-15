@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { PaceSpinner } from '@/components/pace-spinner'
 import { Button } from '@/components/ui/button'
 import { useText } from '@/lib/i18n'
+import { codeLines, type CodeKind } from '@/lib/skill-code'
 import { cn } from '@/lib/utils'
 import { text } from './repeated-work.text'
 
@@ -40,6 +41,33 @@ export function WritingBlock() {
   )
 }
 
+/**
+ * A SKILL.md line as text, a command in a fenced block set as code and its
+ * fence quiet, so the Run block reads as the commands it is
+ */
+export function SkillLine({
+  text: line,
+  code,
+  className,
+}: {
+  text: string
+  code?: CodeKind
+  className?: string
+}) {
+  if (!code) return <span className={className}>{line}</span>
+  return (
+    <span
+      data-code={code}
+      className={cn(
+        className,
+        code === 'fence' ? 'text-muted-foreground' : 'rounded-sm bg-muted px-1'
+      )}
+    >
+      {line}
+    </span>
+  )
+}
+
 /** Where each line of a written SKILL.md came from */
 export function LineSources({
   lines,
@@ -54,6 +82,7 @@ export function LineSources({
 }) {
   const t = useText(text)
   const of = file.split('\n')
+  const code = codeLines(file)
   const now = new Set(edited?.split('\n').map((line) => line.trim()))
   const changed = (line: number) =>
     edited !== undefined && !now.has(of[line - 1]?.trim() ?? '')
@@ -71,14 +100,15 @@ export function LineSources({
             data-changed={changed(source.line) || undefined}
             className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2.5 text-meta"
           >
-            <span
-              className={cn(
-                'truncate font-mono',
-                changed(source.line) && 'text-muted-foreground line-through'
-              )}
-              title={t.line(source.line)}
-            >
-              {of[source.line - 1]?.trim() || t.line(source.line)}
+            <span className="min-w-0 truncate" title={t.line(source.line)}>
+              <SkillLine
+                text={of[source.line - 1]?.trim() || t.line(source.line)}
+                code={code.get(source.line)}
+                className={cn(
+                  'font-mono',
+                  changed(source.line) && 'text-muted-foreground line-through'
+                )}
+              />
             </span>
             {changed(source.line) ? (
               <span className="text-muted-foreground">{t.changedByYou}</span>

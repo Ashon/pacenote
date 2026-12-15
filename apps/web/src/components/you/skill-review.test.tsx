@@ -113,6 +113,33 @@ describe('TuneSheet', () => {
     expect(document.querySelector('[data-save-blocked]')).toBeNull()
   })
 
+  it('sets the Run block as code in the change, its fences quiet', async () => {
+    const run = (cmd: string) =>
+      `${WAS}\n## Run\n\`\`\`bash\npnpm check\n${cmd}\n\`\`\``
+    desktop({
+      skills: {
+        tune: async () =>
+          tune({
+            was: run('gh pr create'),
+            text: run('gh pr create --fill'),
+            lines: [{ line: 9, from: 'All 3 sessions' }],
+          }),
+      },
+    })
+    shown(<TuneSheet skill="release-notes" onClose={() => {}} />)
+    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    const line = (kind: string) =>
+      document.querySelector(`[data-diff="${kind}"] [data-code]`)
+    expect(line('out')?.getAttribute('data-code')).toBe('code')
+    expect(line('out')?.textContent).toBe('gh pr create')
+    expect(line('in')?.textContent).toBe('gh pr create --fill')
+    expect(
+      [
+        ...document.querySelectorAll('[data-diff="same"] [data-code="fence"]'),
+      ].map((fence) => fence.textContent)
+    ).toEqual(['```bash', '```'])
+  })
+
   it('shows why saving failed', async () => {
     const saveTune = vi.fn(async () => ({
       error: 'release-notes changed since: write it again',

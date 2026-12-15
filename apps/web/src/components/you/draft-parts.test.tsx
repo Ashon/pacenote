@@ -84,3 +84,45 @@ describe('TakenOutList', () => {
     )
   })
 })
+
+describe('LineSources, a Run block', () => {
+  const RUN = [
+    '## Run',
+    '```bash',
+    'pnpm check',
+    'gh pr create --fill --draft',
+    '```',
+  ].join('\n')
+
+  it('sets its commands as code, sources and warnings kept', () => {
+    shown(
+      <LineSources
+        text={RUN}
+        lines={[
+          { line: 3, from: 'All 3 sessions' },
+          { line: 4, from: 'No session behind this line', unsourced: true },
+        ]}
+      />
+    )
+    expect(row(3).querySelector('[data-code="code"]')?.textContent).toBe(
+      'pnpm check'
+    )
+    expect(row(3).textContent).toContain('All 3 sessions')
+    expect(row(4).querySelector('[data-code="code"]')).not.toBeNull()
+    expect(row(4).hasAttribute('data-unsourced')).toBe(true)
+  })
+
+  it('marks a command you changed, still as code', () => {
+    shown(
+      <LineSources
+        text={RUN}
+        lines={[{ line: 4, from: 'S2' }]}
+        edited={RUN.replace('--draft', '')}
+      />
+    )
+    expect(row(4).hasAttribute('data-changed')).toBe(true)
+    expect(row(4).querySelector('[data-code]')?.className).toContain(
+      'line-through'
+    )
+  })
+})

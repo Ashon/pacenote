@@ -52,6 +52,15 @@ const en = {
   allYourWork: 'All your work',
   skillFile: 'SKILL.md',
   skillFileHint: 'What the tools read. Saving keeps the last version for undo.',
+  // Skills that run the same way each time
+  runGuide: 'Make it run the same way each time',
+  runGuideBody:
+    'Give a skill a `## Run` section with one bash block of exact commands, its placeholders (like `$VERSION`) named at the top, and `## Checks`: commands with what each should give. Your AI drafts and tunes skills this way.',
+  runGuideLink: 'How to write a skill',
+  // pacenote.dev's skills guide (page only, no section anchors)
+  guideUrl: 'https://pacenote.dev/guide/skills/',
+  noRun: 'No `## Run` block: tune it to turn the steps into exact commands.',
+  tuneIt: 'Tune it',
   save: 'Save',
   saved: (n: number) => `Saved as v${n}`,
   notSaved: 'Not saved yet',
@@ -130,6 +139,13 @@ const ko: typeof en = {
   tools: '도구',
   allYourWork: '모든 작업',
   skillFile: 'SKILL.md',
+  runGuide: '매번 같은 방식으로 돌게 하기',
+  runGuideBody:
+    '스킬에 `## Run` 절을 두고 정확한 명령을 bash 블록 하나에 적으세요. `$VERSION` 같은 자리 표시는 맨 위에 적고, `## Checks`에는 명령과 기대하는 결과를 적어요. 내 AI도 이 모양으로 초안을 쓰고 고쳐요.',
+  runGuideLink: '스킬 쓰는 법',
+  guideUrl: 'https://pacenote.dev/ko/guide/skills/',
+  noRun: '`## Run` 블록이 없어요. 고치기로 단계를 정확한 명령으로 바꿔 보세요.',
+  tuneIt: '고치기',
   skillFileHint:
     '도구가 읽는 내용이에요. 저장하면 이전 버전을 되돌릴 수 있게 남겨요.',
   save: '저장',
