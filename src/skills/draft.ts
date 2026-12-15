@@ -65,7 +65,9 @@ export function draftPrompt(input: DraftInput): string {
     const task = tasks.findIndex((t) => t.id === session.task)
     const text = sessionText(session).slice(0, Math.max(budget, 0))
     budget -= text.length
-    return `<session id="${ref('S', i)}" task="${ref('T', task)}" tool="${session.tool}" at="${session.at.slice(0, 10)}">\n${text}</session>`
+    // A session linked to no task names none
+    const of = task >= 0 ? ` task="${ref('T', task)}"` : ''
+    return `<session id="${ref('S', i)}"${of} tool="${session.tool}" at="${session.at.slice(0, 10)}">\n${text}</session>`
   })
   return redactSecrets(
     [

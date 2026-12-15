@@ -103,7 +103,13 @@ export async function draftAsk(
   }
   if (sessions.length === 0)
     throw new SkillError(localized(words, context.locale).sessionsGone)
-  const input: DraftInput = { record, sessions, tasks }
+  // A session linked to no task stands for one only here: your AI gets its
+  // session, not a task made of what you asked it
+  const input: DraftInput = {
+    record,
+    sessions,
+    tasks: tasks.filter((t) => !t.alone),
+  }
   return { week, input, prompt: draftPrompt(input) }
 }
 

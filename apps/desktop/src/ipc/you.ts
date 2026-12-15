@@ -29,13 +29,20 @@ import {
   changeYou,
   checkAccounts,
   countYou,
+  readYou,
 } from '../../../../src/you/store.js'
 import type { YouFile, YouView } from '../../../../src/you/types.js'
 import { text } from '../main.text.js'
 import { refusalOf } from '../own-ai.js'
 import { writeRecap } from '../recap-writer.js'
-import type { SessionIndex } from '../session-index.js'
-import { weekRepeats } from '../../../../src/skills/week.js'
+import type { SessionIndex, SessionSummary } from '../session-index.js'
+import {
+  weekRepeats,
+  type AloneSession,
+  type WeekLook,
+} from '../../../../src/skills/week.js'
+import { REPEAT_DAYS } from '../../../../src/skills/repeats.js'
+import { redactSecrets } from '../../../../src/broker/redact.js'
 import { recapSkills } from '../../../../src/skills/recap-skills.js'
 import { REVIEW_FILE } from '../../../../src/skills/review-file.js'
 import { SKILLS_FILE } from '../../../../src/skills/store.js'
@@ -43,7 +50,9 @@ import { USES_FILE } from '../../../../src/skills/uses-file.js'
 import type { SkillUsesRefresher } from '../skill-uses.js'
 import type { Desktop } from './context.js'
 import type { Ipc } from './gate.js'
-import { DAY } from '../../../../src/time.js'
+import { DAY, inTime } from '../../../../src/time.js'
+import { yourFolder } from '../../../../src/tasks/folders.js'
+import { RepoLookup } from '../session-links.js'
 import { SingleFlight } from '../../../../src/single-flight.js'
 
 /**
@@ -153,42 +162,124 @@ export function registerYouIpc(
         label: run.conversationLabel,
         request: run.request,
       }))
-  // A week's work you repeated, to make a skill of; none when it can't tell
-  const repeatsOf = async (view: RecapView) => {
-    try {
+  // A week's work you repeated, to make a skill of; none when it can't tell.
+  // Reading the logs waits at most this long, so a recap never hangs on it.
+  const REPEATS_WAIT_MS = 90_000
+  const repoLookup = new RepoLookup()
+  // What a session is called: its title, else what you typed first, with
+  // secrets out before it is kept (skills-repeats.json) or shown
+  const sessionTitle = (found: SessionSummary) =>
+    redactSecrets(
+      found.title ??
+        found.autoTitle ??
+        (found.prompts[0]?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    )
+  // Your Claude Code and Codex sessions in the week's two weeks: the ones
+  // linked to no task are looked at too (week.ts leaves out the linked ones)
+  const aloneSessions = async (view: RecapView): Promise<AloneSession[]> => {
+    const until = Math.min(Date.parse(view.end), Date.now())
+    const since = until - REPEAT_DAYS * DAY
+    const sessions = index.sessions().filter((s) => {
+      const at = Date.parse(s.startedAt)
+      return (
+        at >= since &&
+        at <= until &&
+        (s.tool === 'claude' || s.tool === 'codex') &&
+        s.source !== 'subagent' &&
+        yourFolder(homedir(), s.cwd, [dataDir])
+      )
+    })
+    const repos = await repoLookup.all(sessions.map((s) => s.cwd))
+    return sessions.map((s) => {
+      const repo = repos.get(s.cwd)?.name
+      return {
+        tool: s.tool as AloneSession['tool'],
+        id: s.session,
+        file: s.file,
+        title: sessionTitle(s),
+        startedAt: s.startedAt,
+        lastAt: s.lastAt,
+        cwd: s.cwd,
+        ...(repo ? { repo } : {}),
+      }
+    })
+  }
+  // One look a week at a time, whoever asks (the recap here, a device, a
+  // write-up); one asked again waits for the one under way, then looks
+  const looking = new Map<string, Promise<WeekLook>>()
+  const lookWeek = (view: RecapView, again: boolean): Promise<WeekLook> => {
+    const running = looking.get(view.key)
+    if (running && !again) return running
+    const look: Promise<WeekLook> = (async () => {
+      if (running) await running.catch(() => undefined)
       await index.refresh()
-      return await weekRepeats({
+      return weekRepeats({
         dataDir,
         week: view.key,
         end: view.end,
         current: view.current,
+        again,
+        alone: () => aloneSessions(view),
         session: (id) => {
           const found = index.session(id)
           return (
             found && {
               file: found.file,
-              // What you typed first, as one short line, when it has no title
-              title:
-                found.title ??
-                found.autoTitle ??
-                (found.prompts[0]?.text ?? '')
-                  .replace(/\s+/g, ' ')
-                  .trim()
-                  .slice(0, 80),
+              title: sessionTitle(found),
               startedAt: found.startedAt,
               lastAt: found.lastAt,
             }
           )
         },
       })
+    })().finally(() => {
+      if (looking.get(view.key) === look) looking.delete(view.key)
+    })
+    looking.set(view.key, look)
+    return look
+  }
+  const repeatsOf = async (view: RecapView, again = false) => {
+    const started = Date.now()
+    const looked = lookWeek(view, again)
+    try {
+      const found = await inTime(looked, REPEATS_WAIT_MS)
+      const took = ((Date.now() - started) / 1000).toFixed(1)
+      if (!found) {
+        log.warn(
+          `Repeated work in ${view.key}: no answer in ${took}s, shown without it`
+        )
+        // Still kept once it is done, for the next count to show
+        looked.catch(() => undefined)
+        return undefined
+      }
+      const { look } = found
+      log.info(
+        `Repeated work in ${view.key}: ${look ? `${look.tasks} tasks, ${look.sessions + look.alone} sessions (${look.alone} with no task), ` : 'as kept, '}${found.items.length} found, took ${took}s`
+      )
+      return found
     } catch (error) {
       log.warn(`Could not look for repeated work in ${view.key}`, error)
-      return []
+      return undefined
     }
   }
-  const countRecapNow = async (period: RecapPeriod, key: string) => {
-    // The areas the recap puts work in are the ones You shows.
-    if (!you) await countYouNow().catch(() => undefined)
+  // How long a recap waits for You's count before it counts without it
+  const YOU_WAIT_MS = 60_000
+  const countRecapNow = async (
+    period: RecapPeriod,
+    key: string,
+    /** Its repeated work: looked at again (a write-up written again), or not
+     * yet (the count the write-up is written from) */
+    repeats: 'look' | 'again' | 'skip' = 'look'
+  ) => {
+    // The areas the recap puts work in are the ones You shows. The last ones
+    // counted are kept in you.json, which the recap reads: with them there, a
+    // count that hangs is waited for only so long; with none yet, it is
+    // waited for, as the week's work would have no area to go in.
+    if (!you) {
+      const counting = countYouNow().catch(() => undefined)
+      if (readYou(dataDir).areas.length) await inTime(counting, YOU_WAIT_MS)
+      else await counting
+    }
     const counted = await countRecap({
       dataDir,
       home: homedir(),
@@ -196,9 +287,10 @@ export function registerYouIpc(
       key,
       runs: recapRuns,
     })
-    if (counted && period === 'week') {
-      const repeated = await repeatsOf(counted.view)
-      if (repeated.length) counted.view.repeated = repeated
+    if (counted && period === 'week' && repeats !== 'skip') {
+      const found = await repeatsOf(counted.view, repeats === 'again')
+      if (found?.items.length) counted.view.repeated = found.items
+      if (found?.look) counted.view.repeatLook = found.look
     }
     // What the week and the month say of your skills (phase 4)
     if (counted && (period === 'week' || period === 'month'))
@@ -214,7 +306,9 @@ export function registerYouIpc(
       } catch (error) {
         log.warn(`Could not review skills in ${counted.view.key}`, error)
       }
-    if (counted)
+    // A count without its repeated work (the one a write-up is written
+    // from) is not kept: the recap would show none for a minute
+    if (counted && !(period === 'week' && repeats === 'skip'))
       recaps.set(`${getLocale()}:${period}:${key}`, {
         view: counted.view,
         at: Date.now(),
@@ -242,7 +336,7 @@ export function registerYouIpc(
     const t = localized(text)
     const which = periodOf(period)
     if (!which || typeof key !== 'string') return { error: t.notARecap }
-    const counted = await countRecapNow(which, key)
+    const counted = await countRecapNow(which, key, 'skip')
     if (!counted) return { error: t.notARecap }
     const { view, commits } = counted
     if (view.areas.length === 0) return { error: t.nothingToWriteUp }
@@ -261,11 +355,18 @@ export function registerYouIpc(
         })
       return result
     }, refusalOf)
-    if ('resting' in ran) return { error: localized(text).bothResting }
+    // Asked to write it again, a week looks for repeated work again even
+    // when the write-up could not be written
+    const lookedAgain = async () =>
+      which === 'week'
+        ? (await countRecapNow(which, key, 'again'))?.view
+        : undefined
+    if ('resting' in ran)
+      return { error: localized(text).bothResting, view: await lookedAgain() }
     const { result } = ran
     if ('error' in result) {
       log.warn(`Could not write up the recap of ${key}: ${result.error}`)
-      return { error: result.error }
+      return { error: result.error, view: await lookedAgain() }
     }
     keepWritten(dataDir, which, key, {
       text: result.text,
@@ -273,7 +374,8 @@ export function registerYouIpc(
       by: ran.by,
       ...(ran.switched ? { switched: ran.switched } : {}),
     })
-    return { view: (await countRecapNow(which, key))?.view }
+    // A week written up again looks for repeated work again, a week over too
+    return { view: (await countRecapNow(which, key, 'again'))?.view }
   }
   // Write it up: here, or asked by a device of yours (DeviceAsks)
   ipc.handleDenying(

@@ -194,6 +194,12 @@ export interface RepeatedTask {
   at: string
   outcome?: string
   different: boolean
+  /**
+   * Not a task: a session linked to none, standing for one. Its id is
+   * session:<tool>:<id>, its title what you asked it first, and it has that
+   * one session
+   */
+  alone?: true
   sessions: RepeatedSession[]
 }
 
@@ -211,6 +217,29 @@ export interface RepeatedWork {
   /** The steps each time shared, as one line */
   steps: string
   tasks: RepeatedTask[]
+}
+
+/** What a week's look for repeated work went over, for when it found none */
+export interface RepeatLook {
+  /** Over how many days */
+  days: number
+  /** Tasks with a Claude Code or Codex session in those days */
+  tasks: number
+  /** Their sessions */
+  sessions: number
+  /** Sessions linked to no task, looked at too */
+  alone: number
+  /** The most found alike in one place, and how many a suggestion needs */
+  closest: number
+  needed: number
+  /**
+   * Why nothing is suggested, when nothing is: too little work to look at
+   * (few), none alike enough (unlike), or what was alike you dismissed or
+   * made a skill of (skipped)
+   */
+  why?: 'few' | 'unlike' | 'skipped'
+  /** When it looked */
+  at: string
 }
 
 /** Something the draft writer took out of a draft */

@@ -37,7 +37,7 @@ export type Moment =
 const MOMENTS = 600
 
 /** The most steps a session keeps */
-const STEPS = 40
+export const STEPS = 40
 /** The most it keeps of what was said, and of each thing said */
 const SAID = 200
 const SAID_CHARS = 600
@@ -94,16 +94,17 @@ const WORD = /^[a-z][a-z0-9:_-]*$/
 /** The step a shell command is, part by part: "git commit", "gh pr create" */
 export function shellSteps(command: string): string[] {
   const steps: string[] = []
-  for (const part of command.split(/&&|\|\||;|\||\n/)) {
+  for (const part of commandsOf(command).split(/&&|\|\||;|\||\n/)) {
     const words = part.trim().split(/\s+/).filter(Boolean)
     while (
       words.length &&
       (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0] ?? '') ||
-        WRAPPERS.has(words[0] ?? ''))
+        WRAPPERS.has(words[0] ?? '') ||
+        LEADS.has(words[0] ?? ''))
     )
       words.shift()
     const first = words.shift()
-    if (!first) continue
+    if (!first || KEYWORDS.has(first)) continue
     let program = path.basename(first.replace(/^['"(]+|['")]+$/g, ''))
     if (!WORD.test(program) || PLAIN.has(program)) continue
     if (SCRIPTS.has(program)) {
@@ -138,6 +139,106 @@ export function shellSteps(command: string): string[] {
     if (step) steps.push(step)
   }
   return steps
+}
+
+/** Shell words that lead a command: the command is the word after them */
+const LEADS = new Set([
+  'do',
+  'then',
+  'else',
+  'elif',
+  'if',
+  'while',
+  'until',
+  '!',
+])
+/** Shell words that are no command, nor lead one on their line */
+const KEYWORDS = new Set(
+  'for done fi esac case select function in { } [[ ]] ( )'.split(' ')
+)
+
+/**
+ * A command line without what it hands a program as text: quoted strings
+ * and heredoc bodies (cat <<'EOF' ... EOF), so code written into a file or a
+ * script is not read as commands. Read in one pass, as the shell would: a
+ * quote opens only outside another, and a heredoc's body runs to a line that
+ * starts with its word (what follows that word on the line is read on); a
+ * quote or a << with no end is text like any other.
+ */
+function commandsOf(command: string): string {
+  let out = ''
+  let pending: string[] = []
+  let i = 0
+  while (i < command.length) {
+    const c = command[i]!
+    if (c === '\\') {
+      out += command.slice(i, i + 2)
+      i += 2
+      continue
+    }
+    if (c === "'" || c === '"') {
+      const end = quoteEnd(command, i)
+      if (end < 0) {
+        out += c
+        i++
+        continue
+      }
+      out += c + c
+      i = end + 1
+      continue
+    }
+    if (c === '<' && command.startsWith('<<', i) && command[i + 2] !== '<') {
+      const heredoc = /^<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1/.exec(
+        command.slice(i)
+      )
+      if (heredoc) {
+        pending.push(heredoc[2]!)
+        out += ' '
+        i += heredoc[0].length
+        continue
+      }
+    }
+    if (c === '\n' && pending.length) {
+      const after = bodiesEnd(command, i + 1, pending)
+      pending = []
+      out += '\n'
+      i = after ?? i + 1
+      continue
+    }
+    out += c
+    i++
+  }
+  return out
+}
+
+/** Where a quote opened at start closes, or -1 when it never does */
+function quoteEnd(command: string, start: number): number {
+  const quote = command[start]
+  for (let j = start + 1; j < command.length; j++) {
+    if (quote === '"' && command[j] === '\\') j++
+    else if (command[j] === quote) return j
+  }
+  return -1
+}
+
+/**
+ * Where heredocs' bodies end, each after the one before: just after the word
+ * on the line that ends the last; undefined when one has no such line
+ */
+function bodiesEnd(
+  command: string,
+  from: number,
+  words: string[]
+): number | undefined {
+  let at = from
+  for (const word of words) {
+    const end = new RegExp(`^[ \\t]*${word}(?![\\w-])`, 'm').exec(
+      command.slice(at)
+    )
+    if (!end) return undefined
+    at += end.index + end[0].length
+  }
+  return at
 }
 
 /** A tool call's step, by the tool's name and what it was given */

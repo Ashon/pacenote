@@ -2,6 +2,7 @@ import type { WorkTool } from '../tasks/types.js'
 import type { Switch } from '../tasks/own-ai.js'
 import type {
   RepeatedWork,
+  RepeatLook,
   SkillAfter,
   SkillLook,
   SkillsMonth,
@@ -236,6 +237,8 @@ export interface RecapView {
   written?: Written
   /** A week: work you repeated, to make a skill of (at most two) */
   repeated?: RepeatedWork[]
+  /** A week: what the look for repeated work went over (its empty state) */
+  repeatLook?: RepeatLook
   /** A week: skills that need a look (at most two) */
   skillLooks?: SkillLook[]
   /** A week: skills changed lately, against how they did before */

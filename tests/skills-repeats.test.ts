@@ -1,15 +1,18 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { describe, expect, it } from 'vitest'
 import { skillCalls } from '../src/skills/calls.js'
 import { draftPrompt, putBack, takeOut } from '../src/skills/draft.js'
 import {
+  changeRepeats,
   findRepeats,
   readRepeats,
+  repeatLook,
   titleWords,
   type RepeatInput,
 } from '../src/skills/repeats.js'
+import { dismissRepeat, draftAsk } from '../src/skills/suggest.js'
 import {
   readTranscript,
   shellSteps,
@@ -18,8 +21,14 @@ import {
 } from '../src/skills/steps.js'
 import { readSkills, type SkillsContext } from '../src/skills/store.js'
 import type { RepeatedWork, SkillDraft } from '../src/skills/types.js'
-import { weekRepeats, type SessionFile } from '../src/skills/week.js'
+import {
+  weekRepeats,
+  type AloneSession,
+  type SessionFile,
+  type WeekRepeats,
+} from '../src/skills/week.js'
 import { registerTaskTools } from '../src/tasks/mcp.js'
+import { decide } from '../src/tasks/store.js'
 import type { RecapView } from '../src/you/types.js'
 import { DRAFT_RULE, seedRepeatedWork } from './e2e/support/repeats.js'
 import { connectClient } from './helpers/mcp.js'
@@ -54,7 +63,7 @@ function setup() {
     locale: 'en',
     now: () => new Date(NOW),
   }
-  const week = (current = true) =>
+  const look = (current = true, more: Partial<WeekRepeats> = {}) =>
     weekRepeats({
       dataDir,
       week: '2026-W51',
@@ -62,8 +71,10 @@ function setup() {
       current,
       session,
       now: new Date(NOW),
+      ...more,
     })
-  return { dir, home, dataDir, cwd, seeded, context, week, project }
+  const week = async (current = true) => (await look(current)).items
+  return { dir, home, dataDir, cwd, seeded, context, week, look, project }
 }
 
 /** A task of the given title whose one session ran these steps */
@@ -92,6 +103,77 @@ const task = (
 
 const STEPS = ['git log', 'pnpm check', 'git commit', 'gh pr create']
 
+/**
+ * A Claude Code session linked to no task, its log written: what you asked
+ * it first and the commands it ran, a day before NOW
+ */
+function aloneSession(
+  home: string,
+  id: string,
+  title: string,
+  commands: string[],
+  cwd = path.join(home, 'git', 'site'),
+  repo: string | undefined = 'ashon/site',
+  daysAgo = 1
+): AloneSession {
+  const project = path.join(home, '.claude', 'projects', '-alone')
+  mkdirSync(project, { recursive: true })
+  const at = (minutes: number) =>
+    new Date(NOW - daysAgo * 86_400_000 + minutes * 60_000).toISOString()
+  const line = (value: object) => JSON.stringify(value)
+  const file = path.join(project, `${id}.jsonl`)
+  writeFileSync(
+    file,
+    [
+      line({
+        type: 'user',
+        sessionId: id,
+        cwd,
+        timestamp: at(0),
+        message: { role: 'user', content: title },
+      }),
+      ...commands.map((command, k) =>
+        line({
+          type: 'assistant',
+          sessionId: id,
+          cwd,
+          timestamp: at(k + 1),
+          message: {
+            role: 'assistant',
+            content: [{ type: 'tool_use', name: 'Bash', input: { command } }],
+          },
+        })
+      ),
+    ].join('\n') + '\n'
+  )
+  return {
+    tool: 'claude',
+    id,
+    file,
+    title,
+    startedAt: at(0),
+    lastAt: at(commands.length + 1),
+    cwd,
+    ...(repo ? { repo } : {}),
+  }
+}
+
+const REVIEW = [
+  'curl -s localhost:5173',
+  'pnpm dev',
+  'npx playwright test',
+  'pnpm lint',
+]
+
+/** A task-like input that stands for a session linked to no task */
+const alone = (
+  id: string,
+  title: string,
+  steps: string[],
+  day = 1,
+  repo = 'ashon/payments'
+): RepeatInput => ({ ...task(id, title, steps, day, repo), alone: true })
+
 describe('steps a session ran', () => {
   it('names a shell command by its program and what it did, leaving out reading files', () => {
     expect(shellSteps('cd x && pnpm run check | tail -5')).toEqual([
@@ -109,6 +191,40 @@ describe('steps a session ran', () => {
     ])
     expect(shellSteps('rg foo src; sed -n 1,5p a; python3 - <<EOF')).toEqual([])
     expect(toolStep('Read', { file_path: '/a' })).toEqual([])
+    // Code handed to a program as text is no command: a heredoc's body, a
+    // quoted script; nor are the shell's own words
+    expect(
+      shellSteps(
+        "cat > a.kt <<'EOF'\nclass A {\n  val x = 1\n  fun f() {}\n}\nEOF\n./gradlew build"
+      )
+    ).toEqual(['gradlew'])
+    expect(shellSteps("python3 -c 'import os\nclass X: pass'")).toEqual([])
+    // Quotes read in one pass: an apostrophe inside a double-quoted string
+    // opens nothing
+    expect(
+      shellSteps(
+        `git commit -m "fix: user's bug" && git push origin main && git commit -m "another's fix"`
+      )
+    ).toEqual(['git commit', 'git push', 'git commit'])
+    expect(shellSteps("echo don't; git status")).toEqual(['git status'])
+    // A heredoc's body ends at the line starting with its word, and what
+    // follows the word is read on; a << in text, or with no end, eats nothing
+    expect(shellSteps('cat << EOF\nhello\nEOF && git status')).toEqual([
+      'git status',
+    ])
+    expect(
+      shellSteps("python3 - <<'PY'\nimport x\nclass Y: pass\nPY && git push")
+    ).toEqual(['git push'])
+    expect(shellSteps('git log --grep "a << b"; git status')).toEqual([
+      'git log',
+      'git status',
+    ])
+    expect(shellSteps('cat <<EOF\ngit status')).toEqual(['git status'])
+    expect(
+      shellSteps(
+        'for f in *.md; do prettier --check $f; done; if true; then git add a; fi'
+      )
+    ).toEqual(['prettier', 'git add'])
     expect(toolStep('mcp__pacenote__close_task', {})).toEqual([
       'pacenote: close_task',
     ])
@@ -306,6 +422,265 @@ describe('finding repeated work', () => {
     expect(titleWords('릴리스 노트를 작성')).toEqual(
       titleWords('릴리스 노트 작성')
     )
+  })
+})
+
+describe('repeated work in sessions linked to no task', () => {
+  it('groups three sessions of one kind that ran alike, each standing for a task', async () => {
+    const { home, look, seeded } = setup()
+    const sessions = [
+      aloneSession(home, 'rev-1', 'Design review 1/3: layout', REVIEW),
+      aloneSession(home, 'rev-2', 'Design review 2/3: color', REVIEW),
+      aloneSession(home, 'rev-3', 'Design review 3/3: motion', [
+        ...REVIEW,
+        'git status',
+      ]),
+      // Linked to a task already: looked at with its task, not alone
+      aloneSession(home, seeded.sessions[0]!, 'Notes', STEPS),
+      // Older than the two weeks
+      aloneSession(
+        home,
+        'rev-0',
+        'Design review 0',
+        REVIEW,
+        undefined,
+        undefined,
+        20
+      ),
+    ]
+    const { items, look: looked } = await look(true, {
+      alone: () => Promise.resolve(sessions),
+    })
+    expect(items.map((i) => [i.title, i.times])).toEqual([
+      ['Write release notes', 4],
+      ['Design review', 3],
+    ])
+    const review = items[1]!
+    expect(review.tasks.map((t) => [t.id, t.alone])).toEqual([
+      ['session:claude:rev-1', true],
+      ['session:claude:rev-2', true],
+      ['session:claude:rev-3', true],
+    ])
+    // Its evidence is the real sessions
+    expect(review.tasks[0]!.sessions).toMatchObject([
+      { tool: 'claude', id: 'rev-1', title: 'Design review 1/3: layout' },
+    ])
+    expect(looked).toMatchObject({
+      days: 14,
+      tasks: 4,
+      sessions: 4,
+      alone: 3,
+      closest: 4,
+      needed: 3,
+    })
+    expect(looked).not.toHaveProperty('why')
+  })
+
+  it('leaves the alone ones out of the tasks your AI is shown, naming their sessions', async () => {
+    const { home, look, context } = setup()
+    const sessions = ['a', 'b', 'c'].map((k) =>
+      aloneSession(home, `rev-${k}`, `Design review ${k}`, REVIEW)
+    )
+    const { items } = await look(true, {
+      alone: () => Promise.resolve(sessions),
+    })
+    const review = items.find((i) => i.title.startsWith('Design review'))!
+    const { prompt, input } = await draftAsk(context, review.id)
+    expect(input.tasks).toEqual([])
+    expect(input.sessions).toHaveLength(3)
+    expect(prompt).toMatch(/<session id="S1" tool="claude"/)
+    expect(prompt).not.toContain('task="T')
+  })
+
+  it('looks at a session alone once its task is dismissed, and one folder reached two ways as one', async () => {
+    const { home, look, dataDir, seeded } = setup()
+    // The release notes task of the first seeded session, dismissed
+    decide(dataDir, seeded.tasks[0]!, { status: 'dismissed' })
+    const linkedOnce = aloneSession(home, seeded.sessions[0]!, 'Notes', STEPS)
+    // Three sessions with no repository, in one folder: by its path and
+    // by a link to it
+    const folder = path.join(home, 'scratch', 'review')
+    mkdirSync(folder, { recursive: true })
+    const link = path.join(home, 'review-link')
+    symlinkSync(folder, link)
+    const sessions = [
+      linkedOnce,
+      ...['a', 'b', 'c'].map((k, i) =>
+        aloneSession(
+          home,
+          `rev-${k}`,
+          `Design review ${k}`,
+          REVIEW,
+          i === 1 ? link : folder,
+          undefined
+        )
+      ),
+    ]
+    const { items, look: looked } = await look(true, {
+      alone: () => Promise.resolve(sessions),
+    })
+    expect(looked).toMatchObject({ tasks: 3, alone: 4 })
+    const review = items.find((i) => i.title === 'Design review')!
+    expect(review.times).toBe(3)
+  })
+
+  it("doesn't call work one kind by the name of where it is", () => {
+    const steps = ['git status', 'git log', 'git fetch', 'gh pr list']
+    expect(
+      findRepeats(
+        [
+          alone('a', 'payments/docs', steps, 1),
+          alone('b', 'payments/ui', steps, 2),
+          alone('c', 'Payments', steps, 3),
+        ],
+        { patterns: new Set() }
+      )
+    ).toEqual([])
+  })
+
+  it('compares logs cut at their most steps by the smaller one', () => {
+    // Sessions cut at 40 steps: 20 in common is a third of them together,
+    // and half of each
+    const cutAt = (k: number) => [
+      ...Array.from({ length: 20 }, (_, i) => `shared ${i}`),
+      ...Array.from({ length: 20 }, (_, i) => `own ${k} ${i}`),
+    ]
+    const found = findRepeats(
+      [1, 2, 3].map((k) =>
+        task(`t${k}`, `Bump the base image ${k}`, cutAt(k), k)
+      ),
+      { patterns: new Set() }
+    )
+    expect(found).toHaveLength(1)
+    // Not cut, the same share is not alike
+    const short = (k: number) => cutAt(k).slice(10, 30)
+    expect(
+      findRepeats(
+        [1, 2, 3].map((k) =>
+          task(`t${k}`, `Bump the base image ${k}`, short(k), k)
+        ),
+        { patterns: new Set() }
+      )
+    ).toEqual([])
+  })
+
+  it('says why none is suggested: too little, nothing alike, or what you dismissed', () => {
+    const now = new Date(NOW)
+    expect(
+      repeatLook([task('a', 'Fix x', STEPS)], 0, false, now)
+    ).toMatchObject({
+      tasks: 1,
+      sessions: 1,
+      alone: 0,
+      closest: 1,
+      why: 'few',
+    })
+    expect(
+      repeatLook(
+        [
+          task('a', 'Fix the login', STEPS, 1),
+          task('b', 'Write the docs', ['npm publish', 'git tag'], 2),
+          alone('c', 'Tune the cache', ['redis-cli', 'kubectl get pods'], 3),
+        ],
+        0,
+        false,
+        now
+      )
+    ).toMatchObject({ tasks: 2, alone: 1, closest: 1, why: 'unlike' })
+    const alike = [1, 2, 3].map((k) =>
+      task(`r${k}`, `Write release notes ${k}`, STEPS, k)
+    )
+    expect(repeatLook(alike, 0, true, now)).toMatchObject({
+      closest: 3,
+      why: 'skipped',
+    })
+  })
+})
+
+describe('a week written up again', () => {
+  it('looks again at a week over, keeping what it suggested and its draft', async () => {
+    const { home, look, dataDir } = setup()
+    const [kept] = (await look(false)).items
+    expect(kept?.title).toBe('Write release notes')
+    const draft = { name: 'release-notes' } as unknown as SkillDraft
+    changeRepeats(dataDir, (file) => {
+      file.weeks['2026-W51']!.items[0]!.draft = draft
+    })
+    const sessions = ['a', 'b', 'c'].map((k) =>
+      aloneSession(home, `rev-${k}`, `Design review ${k}`, REVIEW)
+    )
+    const more = { alone: () => Promise.resolve(sessions) }
+    // Not asked again: as found
+    expect((await look(false, more)).items.map((i) => i.title)).toEqual([
+      'Write release notes',
+    ])
+    // Written up again: what it suggested stays, with its draft, and the
+    // new one comes
+    const again = await look(false, { ...more, again: true })
+    expect(again.items.map((i) => i.title)).toEqual([
+      'Write release notes',
+      'Design review',
+    ])
+    expect(again.look).toMatchObject({ alone: 3, tasks: 4 })
+    expect(readRepeats(dataDir).weeks['2026-W51']!.items[0]!.draft).toEqual(
+      draft
+    )
+    // ...and what it went over is kept with the week
+    expect((await look(false)).look).toMatchObject({ alone: 3 })
+  })
+})
+
+describe('a week over, looked at again', () => {
+  /** Three sessions of one kind in another repository */
+  const kind = (home: string, name: string, steps: string[], repo: string) =>
+    ['a', 'b', 'c'].map((k) =>
+      aloneSession(
+        home,
+        `${name}-${k}`,
+        `${name} ${k}`,
+        steps,
+        path.join(home, 'git', repo),
+        `ashon/${repo}`
+      )
+    )
+
+  it('says why it shows none when you said no to all it found', async () => {
+    const { home, look, dataDir } = setup()
+    const sessions = kind(home, 'Design review', REVIEW, 'site')
+    const { items } = await look(false, {
+      alone: () => Promise.resolve(sessions),
+    })
+    expect(items).toHaveLength(2)
+    for (const item of items) dismissRepeat(dataDir, item.id)
+    const kept = await look(false)
+    expect(kept.items).toEqual([])
+    expect(kept.look).toMatchObject({ alone: 3, why: 'skipped' })
+  })
+
+  it('takes what is new while it shows fewer than two', async () => {
+    const { home, look, dataDir } = setup()
+    const review = kind(home, 'Design review', REVIEW, 'site')
+    const bump = kind(
+      home,
+      'Bump the base image',
+      ['docker build', 'docker push', 'kubectl rollout'],
+      'infra'
+    )
+    const first = await look(false, { alone: () => Promise.resolve(review) })
+    expect(first.items.map((i) => i.title)).toEqual([
+      'Write release notes',
+      'Design review',
+    ])
+    const all = { alone: () => Promise.resolve([...review, ...bump]) }
+    // Two shown: the week's most, nothing new comes
+    expect(
+      (await look(false, { ...all, again: true })).items.map((i) => i.title)
+    ).toEqual(['Write release notes', 'Design review'])
+    // One dismissed: the new one takes its place
+    dismissRepeat(dataDir, first.items[1]!.id)
+    expect(
+      (await look(false, { ...all, again: true })).items.map((i) => i.title)
+    ).toEqual(['Write release notes', 'Bump base image'])
   })
 })
 
