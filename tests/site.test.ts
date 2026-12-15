@@ -96,6 +96,7 @@ const SITE = build('site', {
   'v0.7.4': '2026-12-15T12:00:00Z',
   'v0.7.5': '2026-12-16T12:00:00Z',
   'v0.7.6': '2026-12-17T12:00:00Z',
+  'v0.7.7': '2026-12-18T12:00:00Z',
 })
 
 const read = (page: string, site = SITE) =>
@@ -413,15 +414,16 @@ describe('the news', () => {
         '<a class="news-featured" href="sessions-in-pacenote/" data-kind="post">'
       )
     expect(rows('news/').slice(0, 4)).toEqual([
+      'release v0.7.7/',
       'release v0.7.6/',
       'release v0.7.5/',
       'release v0.7.4/',
-      'release v0.7.3/',
     ])
     expect(rows('news/')).not.toContain('post sessions-in-pacenote/')
     // Notes in Korean from v0.6.11; the list keeps the newest thirty, all
     // Korean now, so no English page before them is in it, marked as such
     expect(rows('ko/news/')).toEqual([
+      'release v0.7.7/',
       'release v0.7.6/',
       'release v0.7.5/',
       'release v0.7.4/',
@@ -451,15 +453,14 @@ describe('the news', () => {
       'release v0.6.33/',
       'release v0.6.32/',
       'release v0.6.31/',
-      'release v0.6.30/',
     ])
     expect(EVERY).toContain('ko/news/v0.6.11/')
-    expect(EVERY).toContain('ko/news/v0.7.6/')
+    expect(EVERY).toContain('ko/news/v0.7.7/')
     expect(EVERY).toContain('ko/news/sessions-in-pacenote/')
     expect(read('ko/news/')).not.toContain('class="badge badge-lang"')
     expect(EVERY).not.toContain('ko/news/v0.6.10/')
     // A version not released has no notes yet
-    expect(EVERY).not.toContain('news/v0.7.7/')
+    expect(EVERY).not.toContain('news/v0.7.8/')
   })
 
   it('shows the latest news beside a news page, marking the one open', () => {
@@ -471,19 +472,19 @@ describe('the news', () => {
       ].map(([, href, current]) => `${href}${current ? ' *' : ''}`)
     // The newest eight, the one open among them
     const rail = [
+      '../v0.7.7/',
       '../v0.7.6/',
       '../v0.7.5/',
       '../v0.7.4/',
       '../v0.7.3/',
       '../v0.7.2/',
       '../v0.7.1/',
-      '../sessions-in-pacenote/',
       './ *',
     ]
-    expect(recent('news/v0.7.0/').slice(0, 8)).toEqual(rail)
+    expect(recent('news/sessions-in-pacenote/').slice(0, 8)).toEqual(rail)
     // The Korean rail, its latest eight as the English one (the Korean list
     // above has the English notes too)
-    expect(recent('ko/news/v0.7.0/')).toEqual(rail)
+    expect(recent('ko/news/sessions-in-pacenote/')).toEqual(rail)
   })
 
   it("points the home page's link at the latest news", () => {
@@ -493,9 +494,9 @@ describe('the news', () => {
           /<a class="release" id="release-link" href="([^"]+)">([^<]+)<\/a>/
         )!
         .slice(1)
-    // The latest news: v0.7.6's notes, newer than the post with v0.7.0
-    expect(link('')).toEqual(['news/v0.7.6/', "What's new in v0.7.6"])
-    expect(link('ko/')).toEqual(['news/v0.7.6/', 'v0.7.6에서 달라진 점'])
+    // The latest news: v0.7.7's notes, newer than the post with v0.7.0
+    expect(link('')).toEqual(['news/v0.7.7/', "What's new in v0.7.7"])
+    expect(link('ko/')).toEqual(['news/v0.7.7/', 'v0.7.7에서 달라진 점'])
   })
 
   it('keeps a feature post back until the version it comes with is out', () => {
@@ -517,9 +518,10 @@ describe('the news', () => {
       expect(feed).toContain(
         `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${lang}">`
       )
-      // The newest twenty, sessions-in-pacenote with v0.7.0 after v0.7.6,
-      // v0.7.5, v0.7.4, v0.7.3, v0.7.2 and v0.7.1: v0.6.41 is the oldest
-      // left; v0.6.40, v0.6.39, v0.6.38, v0.6.37, v0.6.36, v0.6.35, v0.6.34,
+      // The newest twenty, sessions-in-pacenote with v0.7.0 after v0.7.7,
+      // v0.7.6, v0.7.5, v0.7.4, v0.7.3, v0.7.2 and v0.7.1: v0.6.42 is the
+      // oldest left; v0.6.41, v0.6.40, v0.6.39, v0.6.38, v0.6.37, v0.6.36,
+      // v0.6.35, v0.6.34,
       // v0.6.33, v0.6.32, v0.6.31, v0.6.30, v0.6.29, v0.6.28, v0.6.27,
       // v0.6.26, v0.6.25, v0.6.24, v0.6.23,
       // v0.6.22, v0.6.21, v0.6.20, v0.6.19, v0.6.18, v0.6.17, v0.6.16,
@@ -528,7 +530,8 @@ describe('the news', () => {
       expect(feed).toContain(
         `<id>${ORIGIN}${dir}news/sessions-in-pacenote/</id>`
       )
-      expect(feed).toContain(`<id>${ORIGIN}${dir}news/v0.6.41/</id>`)
+      expect(feed).toContain(`<id>${ORIGIN}${dir}news/v0.6.42/</id>`)
+      expect(feed).not.toContain(`news/v0.6.41/</id>`)
       expect(feed).not.toContain(`news/v0.6.40/</id>`)
       expect(feed).not.toContain(`news/v0.6.39/</id>`)
       expect(feed).not.toContain(`news/v0.6.38/</id>`)
