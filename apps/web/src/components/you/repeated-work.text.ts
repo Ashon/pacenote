@@ -13,6 +13,15 @@ const en = {
   evidence: (tasks: number, sessions: number) =>
     `Evidence: ${tasks} ${tasks === 1 ? 'task' : 'tasks'}, ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`,
   minutes: (n: number) => `${n} min`,
+  noTask: (tool: string) => `${tool} session, no task`,
+  lookedAt: (sessions: number, tasks: number, days: number) =>
+    `Looked at ${sessions} ${sessions === 1 ? 'session' : 'sessions'} (${tasks} ${tasks === 1 ? 'task' : 'tasks'}) over ${days} days`,
+  whyFew: (needed: number) =>
+    `Not enough work yet: a suggestion needs ${needed} alike.`,
+  whyUnlike: (closest: number, needed: number) =>
+    `None alike enough yet: the closest was ${closest} of ${needed}.`,
+  whySkipped:
+    'The alike ones you dismissed, made a skill of or marked as other work.',
   notTheSame: 'Not the same',
   notTheSameFor: (title: string) => `${title} is not the same work`,
   leftOut: 'Not the same work: left out of the draft',
@@ -68,6 +77,15 @@ const ko: typeof en = {
   eachTime: (steps) => `매번 한 일: ${steps}`,
   evidence: (tasks, sessions) => `근거: 할 일 ${tasks}개, 세션 ${sessions}개`,
   minutes: (n) => `${n}분`,
+  noTask: (tool) => `${tool} 세션 · 할 일 없음`,
+  lookedAt: (sessions, tasks, days) =>
+    `${days}일 동안 세션 ${sessions}개(할 일 ${tasks}개)를 살펴봤어요`,
+  whyFew: (needed) =>
+    `아직 일이 적어요. 비슷한 일이 ${needed}번은 있어야 제안해요.`,
+  whyUnlike: (closest, needed) =>
+    `아직 충분히 비슷한 일이 없어요. 가장 가까운 것이 ${needed}번 중 ${closest}번이었어요.`,
+  whySkipped:
+    '비슷한 일은 이미 넘겼거나, 스킬로 만들었거나, 다른 일로 표시했어요.',
   notTheSame: '다른 일',
   notTheSameFor: (title) => `${josa(title, '은/는')} 다른 일이에요`,
   leftOut: '다른 일이에요. 초안에서 뺐어요',

@@ -32,7 +32,11 @@ import { allTaskViews, decide, readTasks } from '../../src/tasks/store.js'
 import { addWork } from '../../src/tasks/work.js'
 import { addTasks, closeTask } from '../../src/tasks/write.js'
 import { withHub } from './support/hub.js'
-import { DRAFT_RULE, seedRepeatedWork } from './support/repeats.js'
+import {
+  DRAFT_RULE,
+  seedAloneRepeat,
+  seedRepeatedWork,
+} from './support/repeats.js'
 import { seedAfter, seedSkillLook, seedSkillUse } from './support/skill-uses.js'
 import { eventually, REPO } from './support/processes.js'
 import * as vm from './support/vm.js'
@@ -5571,7 +5575,13 @@ else fail('unexpected: ' + args.join(' '))
       cwd: checkout,
       now: Date.now(),
     })
-    world.script([DRAFT_RULE])
+    world.script([
+      DRAFT_RULE,
+      {
+        match: "Write a recap of the user's work",
+        fail: 'Claude Code could not write it up',
+      },
+    ])
     const page = await launch(world, {
       settings: ['TASKS=on', 'TASKS_LINK_SESSIONS=on'],
       env: { FAKE_CLAUDE_DIR: world.claudeDir },
@@ -5601,6 +5611,31 @@ else fail('unexpected: ' + args.join(' '))
     await page.screenshot({
       path: path.join(REPO, 'test-results/skills-repeated.png'),
     })
+
+    // A session linked to no task, run since: Write it up looks again, and
+    // though the write-up fails, the card shows it as the session it is,
+    // opening the session rather than a task.
+    const alone = seedAloneRepeat({ root, cwd: checkout, now: Date.now() })
+    await page.getByRole('button', { name: 'Write it up' }).click()
+    const aloneRow = card.locator(
+      `[data-evidence-task="session:claude:${alone}"]`
+    )
+    await aloneRow.waitFor({ timeout: 30_000 })
+    await aloneRow.getByText(/^Claude Code session, no task/).waitFor()
+    expect(await aloneRow.getByRole('link').getAttribute('href')).toBe(
+      `#/sessions/${encodeURIComponent(`claude:${alone}`)}`
+    )
+    await card.getByText(/^4 times in/).waitFor()
+    await card.scrollIntoViewIfNeeded()
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-repeated-alone.png'),
+    })
+    // Other work too, as a task would be: back to three
+    await aloneRow.getByRole('button', { name: /is not the same work/ }).click()
+    await aloneRow
+      .getByText('Not the same work: left out of the draft')
+      .waitFor()
+    await card.getByText(/^3 times in/).waitFor()
 
     // Make it a skill: your AI drafts it; names and channels are taken out.
     await card.getByRole('button', { name: 'Make it a skill' }).click()
@@ -5644,8 +5679,17 @@ else fail('unexpected: ' + args.join(' '))
       ).isSymbolicLink()
     ).toBe(true)
     await sheet.getByRole('button', { name: 'Done' }).click()
-    // The suggestion was made: the card goes.
-    await expect.poll(() => card.count()).toBe(0)
+    // The suggestion was made: the card goes, and the week says why it
+    // suggests nothing now.
+    await expect.poll(() => page.locator(`[data-repeated]`).count()).toBe(0)
+    await card
+      .locator('[data-why="skipped"]')
+      .getByText(/made a skill of/)
+      .waitFor()
+    await card.getByText(/^Looked at \d+ sessions \(\d+ tasks\)/).waitFor()
+    await page.screenshot({
+      path: path.join(REPO, 'test-results/skills-repeated-none.png'),
+    })
     await page.evaluate("window.location.hash = '#/you/skills'")
     await page
       .locator('[data-skill-row="release-notes"]')

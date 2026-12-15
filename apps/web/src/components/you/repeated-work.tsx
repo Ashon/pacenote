@@ -1,5 +1,5 @@
 import { CLI_NAMES, isOwnCli } from '@src/tasks/own-ai'
-import type { SkillScope } from '@src/skills/types'
+import type { RepeatLook, SkillScope } from '@src/skills/types'
 import type { RecapView } from '@src/you/types'
 import {
   ChevronRight,
@@ -35,6 +35,7 @@ import {
   type RepeatedWork,
   type SkillDraft,
 } from '@/lib/repeated'
+import { sessionHref } from '@/lib/skill-use'
 import { useSkills } from '@/lib/skills'
 import { cn, go } from '@/lib/utils'
 import { switchLine } from '../settings/own-ai-status'
@@ -57,6 +58,9 @@ export function RepeatedWorkCards({ view }: { view: RecapView }) {
   // longer has the work
   const [drafting, setDrafting] = useState<RepeatedWork>()
   const shown = works.filter((work) => !later.includes(work.id))
+  // Nothing to suggest: what the look went over, and why it found none
+  if (works.length === 0 && !drafting)
+    return view.repeatLook ? <RepeatLookNote look={view.repeatLook} /> : null
   if (shown.length === 0 && !drafting) return null
   return (
     <>
@@ -79,11 +83,44 @@ export function RepeatedWorkCards({ view }: { view: RecapView }) {
   )
 }
 
+/** What the week's look for repeated work went over, when it found none */
+function RepeatLookNote({ look }: { look: RepeatLook }) {
+  const t = useText(text)
+  const why =
+    look.why === 'few'
+      ? t.whyFew(look.needed)
+      : look.why === 'unlike'
+        ? t.whyUnlike(look.closest, look.needed)
+        : look.why === 'skipped'
+          ? t.whySkipped
+          : undefined
+  return (
+    <section
+      aria-label={t.repeated}
+      data-repeat-look={look.why ?? ''}
+      className="mt-5 text-meta text-muted-foreground"
+    >
+      <p className="flex items-center gap-1.5 font-medium">
+        <Repeat2 aria-hidden="true" className="size-3.5" />
+        {t.repeated}
+      </p>
+      <p className="mt-1">
+        {t.lookedAt(look.sessions + look.alone, look.tasks, look.days)}
+      </p>
+      {why && <p data-why={look.why}>{why}</p>}
+    </section>
+  )
+}
+
+/** Its tasks, not the sessions that stand for one */
+const tasksOf = (work: RepeatedWork) =>
+  work.tasks.filter((task) => !task.alone).length
+
 /** The tasks and sessions that still count */
 const counted = (work: RepeatedWork) => {
   const tasks = work.tasks.filter((task) => !task.different)
   return {
-    tasks: tasks.length,
+    tasks: tasks.filter((task) => !task.alone).length,
     sessions: tasks.flatMap((task) =>
       task.sessions.filter((session) => !session.different)
     ).length,
@@ -138,7 +175,7 @@ function RepeatedCard({
                 open && 'rotate-90'
               )}
             />
-            {t.evidence(work.tasks.length, sessions)}
+            {t.evidence(tasksOf(work), sessions)}
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
@@ -220,6 +257,13 @@ function EvidenceTask({
   ) => void
 }) {
   const t = useText(text)
+  if (task.alone)
+    return (
+      <AloneSession
+        task={task}
+        onDifferent={(back) => onDifferent({ task: task.id }, back)}
+      />
+    )
   return (
     <li
       data-evidence-task={task.id}
@@ -305,6 +349,70 @@ function EvidenceSession({
       <Different
         title={session.title}
         different={session.different}
+        onChange={onDifferent}
+      />
+    </li>
+  )
+}
+
+/**
+ * A session linked to no task, standing for one: shown as the session it is,
+ * opening the session's page (there is no task to open)
+ */
+function AloneSession({
+  task,
+  onDifferent,
+}: {
+  task: RepeatedTask
+  onDifferent: (back: boolean) => void
+}) {
+  const t = useText(text)
+  const session = task.sessions[0]
+  if (!session) return null
+  return (
+    <li
+      data-evidence-task={task.id}
+      data-alone
+      className={cn(
+        'flex items-start gap-2.5 py-2.5',
+        task.different && 'text-muted-foreground'
+      )}
+    >
+      <ToolMark tool={session.tool} className="mt-1 size-4" />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <a
+            href={sessionHref(session)}
+            className={cn(
+              'rounded-sm font-semibold underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              task.different && 'line-through'
+            )}
+          >
+            {task.title}
+          </a>
+          <span className="text-meta text-muted-foreground">
+            {[
+              t.noTask(CLI_NAMES[session.tool]),
+              session.minutes !== undefined && t.minutes(session.minutes),
+              formatShortDay(task.at),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </p>
+        {task.different ? (
+          <p className="text-meta">{t.leftOut}</p>
+        ) : (
+          <p className="mt-1 flex flex-wrap gap-1">
+            {session.steps.map((step, i) => (
+              <StepChip key={i} label={step.label} shared={step.shared} />
+            ))}
+          </p>
+        )}
+      </div>
+      <Different
+        title={task.title}
+        different={task.different}
         onChange={onDifferent}
       />
     </li>

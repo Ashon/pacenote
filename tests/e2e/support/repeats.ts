@@ -46,8 +46,6 @@ export function seedRepeatedWork(options: {
       finished: true,
     }
   ).added
-  const project = path.join(root, '.claude', 'projects', '-repeated-work')
-  mkdirSync(project, { recursive: true })
   const sessions: string[] = []
   added.forEach((task, k) => {
     if (!task) return
@@ -56,34 +54,7 @@ export function seedRepeatedWork(options: {
       new Date(
         now - (titles.length - k) * HOUR + minutes * 60_000
       ).toISOString()
-    const line = (value: object) => JSON.stringify(value)
-    const bash = (command: string, minutes: number) =>
-      line({
-        type: 'assistant',
-        sessionId: session,
-        cwd,
-        timestamp: at(minutes),
-        message: {
-          role: 'assistant',
-          content: [{ type: 'tool_use', name: 'Bash', input: { command } }],
-        },
-      })
-    writeFileSync(
-      path.join(project, `${session}.jsonl`),
-      [
-        line({
-          type: 'user',
-          sessionId: session,
-          cwd,
-          timestamp: at(0),
-          message: { role: 'user', content: task.title },
-        }),
-        bash('git log --oneline v1.1..HEAD', 1),
-        bash('pnpm check', 5),
-        bash('git commit -m "docs: release notes"', 9),
-        bash('gh pr create --fill', 10),
-      ].join('\n') + '\n'
-    )
+    writeRepeatSession({ root, cwd, session, title: task.title, at })
     changeWork(dataDir, (file) =>
       linkSession(
         file,
@@ -98,6 +69,72 @@ export function seedRepeatedWork(options: {
     sessions.push(session)
   })
   return { tasks: added.flatMap((t) => (t ? [t.id] : [])), sessions }
+}
+
+/**
+ * A Claude Code session that ran the same steps (git log, pnpm check, git
+ * commit, gh pr create) in cwd, its log in HOME's .claude/projects
+ */
+function writeRepeatSession(options: {
+  root: string
+  cwd: string
+  session: string
+  /** What you asked it first */
+  title: string
+  /** When, minutes after it started */
+  at: (minutes: number) => string
+}) {
+  const { root, cwd, session, title, at } = options
+  const project = path.join(root, '.claude', 'projects', '-repeated-work')
+  mkdirSync(project, { recursive: true })
+  const line = (value: object) => JSON.stringify(value)
+  const bash = (command: string, minutes: number) =>
+    line({
+      type: 'assistant',
+      sessionId: session,
+      cwd,
+      timestamp: at(minutes),
+      message: {
+        role: 'assistant',
+        content: [{ type: 'tool_use', name: 'Bash', input: { command } }],
+      },
+    })
+  writeFileSync(
+    path.join(project, `${session}.jsonl`),
+    [
+      line({
+        type: 'user',
+        sessionId: session,
+        cwd,
+        timestamp: at(0),
+        message: { role: 'user', content: title },
+      }),
+      bash('git log --oneline v1.1..HEAD', 1),
+      bash('pnpm check', 5),
+      bash('git commit -m "docs: release notes"', 9),
+      bash('gh pr create --fill', 10),
+    ].join('\n') + '\n'
+  )
+}
+
+/**
+ * One more release-notes session, linked to no task: the week's look counts
+ * it with the tasks, standing for one (src/skills/week.ts)
+ */
+export function seedAloneRepeat(options: {
+  root: string
+  cwd: string
+  now: number
+}): string {
+  const session = 's-repeat-alone'
+  writeRepeatSession({
+    ...options,
+    session,
+    title: 'Write the release notes for v1.6',
+    at: (minutes) =>
+      new Date(options.now - 30 * 60_000 + minutes * 60_000).toISOString(),
+  })
+  return session
 }
 
 /** The fake CLI's answer when asked to draft a skill from repeated work */
